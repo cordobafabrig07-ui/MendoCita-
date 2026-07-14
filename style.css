@@ -1,0 +1,249 @@
+/* --- CONFIGURACIÓN GENERAL --- */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    font-family: 'Poppins', sans-serif;
+}
+
+body {
+    background-color: #f9f6f7;
+    color: #333333;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+}
+
+/* Contenedor adaptado a la pantalla del celular */
+.app-container {
+    width: 100%;
+    max-width: 420px;
+    height: 100vh;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 20px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    position: relative;
+    overflow: hidden;
+}
+
+/* --- HEADER DE MENDOCITA --- */
+.app-header {
+    text-align: center;
+    margin-bottom: 40px;
+}
+
+.logo-title {
+    font-size: 2.8rem;
+    font-weight: 700;
+    /* Degradado Malbec moderno */
+    background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -1px;
+}
+
+.tagline {
+    font-size: 0.9rem;
+    color: #666;
+    margin-top: 5px;
+}
+
+/* --- TARJETA DE LOGIN --- */
+.card {
+    width: 100%;
+    padding: 25px;
+    border-radius: 20px;
+    background: #ffffff;
+    border: 1px solid #f0e6eb;
+}
+
+.card h2 {
+    font-size: 1.5rem;
+    color: #5c0632;
+    margin-bottom: 20px;
+    text-align: center;
+}
+
+.input-group {
+    margin-bottom: 15px;
+}
+
+.input-group input {
+    width: 100%;
+    padding: 14px 18px;
+    border: 1px solid #ddd;
+    border-radius: 30px;
+    font-size: 1rem;
+    outline: none;
+    transition: all 0.3s ease;
+    background-color: #fafafa;
+}
+
+.input-group input:focus {
+    border-color: #a82c5c;
+    background-color: #ffffff;
+    box-shadow: 0 0 8px rgba(168, 44, 92, 0.15);
+}
+
+/* --- BOTONES --- */
+.btn-primary {
+    width: 100%;
+    padding: 14px;
+    border: none;
+    border-radius: 30px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #ffffff;
+    background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%);
+    cursor: pointer;
+    box-shadow: 0 4px 10px rgba(92, 6, 50, 0.3);
+    transition: transform 0.2s ease, opacity 0.2s ease;
+}
+
+.btn-primary:active {
+    transform: scale(0.98);
+    opacity: 0.95;
+}
+
+/* Enlace para cambiar de pantalla */
+.switch-form {
+    text-align: center;
+    margin-top: 20px;
+    font-size: 0.9rem;
+    color: #777;
+}
+
+.switch-form span {
+    color: #a82c5c;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: underline;
+}
+.hidden {
+    display: none !important;
+}
+/* ========================================== */
+/* PANTALLA PRINCIPAL (HOME)                  */
+/* ========================================== */
+
+/* Clase para ocultar elementos */
+.hidden {
+    display: none !important;
+}
+
+.home-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    border-bottom: 1px solid #f1f1f1;
+    padding-bottom: 10px;
+}
+
+.home-header h3 {
+    margin: 0;
+    font-size: 1.1rem;
+    color: #333;
+}
+
+.btn-secondary {
+    background: #f1f1f1;
+    color: #555;
+    border: none;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.btn-secondary:hover {
+    background: #e5e5e5;
+}
+
+/* Tarjeta de perfil sugerido */
+.profile-card {
+    background: #fafafa;
+    border: 1px solid #eee;
+    border-radius: 16px;
+    overflow: hidden;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+}
+
+.profile-photo-placeholder {
+    height: 250px;
+    background: #e2d9db;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #888;
+    font-size: 1rem;
+}
+
+.profile-info {
+    padding: 15px;
+    text-align: left;
+}
+
+.profile-info h2 {
+    margin: 0 0 5px 0;
+    font-size: 1.4rem;
+    color: #4a1525;
+}
+
+.profile-info p {
+    margin: 0;
+    color: #666;
+    font-size: 0.95rem;
+    line-height: 1.4;
+}
+
+/* Botones de acción */
+.action-buttons {
+    display: flex;
+    justify-content: space-around;
+    align-items: center;
+    margin-top: 15px;
+}
+
+.btn-action {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    border: none;
+    font-size: 1.6rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+    transition: transform 0.2s ease;
+}
+
+.btn-action:active {
+    transform: scale(0.9);
+}
+
+.btn-no {
+    background-color: #ffeef0;
+}
+
+.btn-yes {
+    background-color: #e8fced;
+}
+.hidden {
+    display: none !important;
+}
+#home-container {
+    width: 100% !important;
+    position: absolute !important;
+    top: 0;
+    left: 0;
+    z-index: 1000;
+}

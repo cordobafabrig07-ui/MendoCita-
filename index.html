@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MendoCita - Encuentros Locales</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Fuente moderna para darle estilo a MendoCita -->
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <!-- Contenedor Principal de la App -->
+    <div class="app-container">
+        
+        <!-- Header de Bienvenida con el nombre de tu app -->
+        <header class="app-header">
+            <h1 class="logo-title">MendoCita</h1>
+            <p class="tagline">Encontrá tu media naranja en Mendoza 🍷✨</p>
+        </header>
+
+        <!-- Formulario de Login (Inicio de Sesión) -->
+        <div id="login-container" class="card">
+            <h2>Iniciar Sesión</h2>
+            <div class="input-group">
+                <input type="email" id="login-email" placeholder="Correo electrónico" required>
+            </div>
+            <div class="input-group">
+                <input type="password" id="login-password" placeholder="Contraseña" required>
+            </div>
+            <button id="btn-login" class="btn-primary">Entrar</button>
+            <p class="switch-form">¿No tenés cuenta? <span id="go-to-register">Registrate gratis</span></p>
+        </div>
+
+        <!-- Formulario de Registro (NUEVO - Oculto al inicio) -->
+        <div id="register-container" class="card hidden">
+            <h2>Creá tu Cuenta</h2>
+            <div class="input-group">
+                <input type="text" id="register-name" placeholder="Nombre completo" required>
+            </div>
+            <div class="input-group">
+                <input type="email" id="register-email" placeholder="Correo electrónico" required>
+            </div>
+            <div class="input-group">
+                <input type="password" id="register-password" placeholder="Contraseña" required>
+            </div>
+            <button id="btn-register" class="btn-primary">Registrarme</button>
+            <p class="switch-form">¿Ya tenés cuenta? <span id="go-to-login">Iniciá sesión</span></p>
+        </div>
+
+    </div>
+<!-- ========================================== -->
+<!-- PANTALLA PRINCIPAL (Oculta al inicio)      -->
+<!-- ========================================== -->
+<div id="home-container" class="card hidden">
+    <!-- Barra superior de usuario -->
+    <div class="home-header">
+        <h3>¡Hola, <span id="user-display-name">Usuario</span>! 👋</h3>
+        <button id="btn-logout" class="btn-secondary">Cerrar Sesión</button>
+    </div>
+
+    <!-- Sección del perfil sugerido (Tarjeta para interactuar) -->
+    <div class="profile-card">
+        <div class="profile-photo-placeholder">
+            <span>📷 Sin foto de perfil</span>
+        </div>
+        <div class="profile-info">
+            <h2 id="profile-name">Cargando perfil...</h2>
+            <p id="profile-bio">Buscando personas cerca tuyo...</p>
+        </div>
+    </div>
+
+    <!-- Botones de acción rápida -->
+    <div class="action-buttons">
+        <button id="btn-dislike" class="btn-action btn-no">❌</button>
+        <button id="btn-like" class="btn-action btn-yes">❤️</button>
+    </div>
+</div>
+
+    <!-- Tu lógica en JavaScript -->
+    <script type="module" src="app.js"></script>
+</body>
+</html>
