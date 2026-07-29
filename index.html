@@ -505,7 +505,7 @@ background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%); color: white; bor
     <div class="vip-header-bar">
         <button onclick="volverAlHome()" class="vip-btn-volver">← Volver</button>
         <h2 class="vip-titulo-principal">✨ Zona VIP</h2>
-<button onclick="manejoBotonZonaVIP()" class="vip-btn-crear">Crear álbum VIP</button>
+<button onclick="verificarAccesoCrearVip()" class="vip-btn-crear">Crear álbum VIP</button>
     </div>
 
     <!-- Cuerpo con Scroll que contiene la grilla de usuarios VIP -->
@@ -516,9 +516,8 @@ background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%); color: white; bor
     </div>
 </div>
 <!-- Pantalla para Crear / Subir Álbum VIP -->
-<div id="pantalla-crear-album" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; background-color: #1a0511; z-index: 1000; flex-direction: column; box-sizing: border-box;">
-
-
+<div id="pantalla-crear-album" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; background-color: #1a0511; z-index: 1000; flex-direction: column; box-sizing: border-box;overflow-y: auto;
+">
     
     <!-- Cabecera fija arriba -->
     <div class="vip-header-bar" style="flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 15px; background: rgba(43, 12, 28, 0.95); border-bottom: 1px solid rgba(255, 215, 0, 0.2);">
@@ -595,7 +594,7 @@ background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%); color: white; bor
                 🔒 Retiro quincenal
             </button>
             <p style="color: #aaa; font-size: 11px; text-align: center; margin: 0;">
-                ℹ️ Los retiros se procesan en tu cuenta en un plazo de 24 a 48 horas hábiles.
+                ℹ️ Los retiros se procesan en tu cuenta en un plazo de 24 a 48 horas hábiles.(1-2 y 15-16) de cada mes
             </p>
         </div>
 
@@ -619,6 +618,72 @@ background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%); color: white; bor
 </div>
 <!-- Input file oculto para manejar la subida de imágenes desde el celu -->
 <input type="file" id="input-file-oculto" accept="image/*" style="display: none;">
+<!-- Pantalla de Perfil / Estado de Verificación -->
+<div id="pantalla-perfil-estado" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; background-color: #1a0511; z-index: 1000; flex-direction: column; box-sizing: border-box; overflow-y: auto; padding: 20px;">
+    
+    <!-- Cabecera -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+        <button onclick="volverAlHome()" style="background: rgba(255,255,255,0.1); border: none; color: white; padding: 8px 16px; border-radius: 20px; cursor: pointer;">← Volver</button>
+        <h2 style="color: white; font-size: 20px; margin: 0;">Mi Cuenta y Perfil</h2>
+        <div style="width: 60px;"></div> <!-- Espaciador -->
+    </div>
+
+    <!-- Cont tarjeta de perfil -->
+    <div style="background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; padding: 20px; text-align: center; margin-bottom: 20px;">
+        <!-- Foto de perfil principal -->
+        <div id="perfil-estado-foto" style="width: 100px; height: 100px; border-radius: 50%; margin: 0 auto 15px auto; background-size: cover; background-position: center; border: 3px solid #ffd700;"></div>
+        
+        <!-- Nombre y Edad -->
+        <h3 id="perfil-estado-nombre" style="color: white; margin: 0 0 5px 0; font-size: 22px;">Cargando...</h3>
+        <p id="perfil-estado-localidad" style="color: #aaa; margin: 0; font-size: 14px;">📍 Mendoza</p>
+        
+        <!-- Estado de Verificación (Badge dinámico) -->
+        <div id="perfil-estado-badge" style="margin-top: 15px; display: inline-block; padding: 6px 14px; border-radius: 12px; font-size: 13px; font-weight: bold;">
+            Verificando estado...
+        </div>
+    </div>
+
+    <!-- Botones de Acción Profesional -->
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+<button onclick="irAPantallaPerfil()" style="background: rgba(255,255,255,0.15); color: white; border: none; padding: 14px; border-radius: 14px; font-weight: bold; font-size: 16px; cursor: pointer;">
+    ✏️ Editar mis fotos y datos
+</button>
+
+
+        
+        <button id="btn-accion-verificar" onclick="iniciarProcesoVerificacion()" style="background: linear-gradient(135deg, #ffd700, #ffa500); color: #000; border: none; padding: 14px; border-radius: 14px; font-weight: bold; font-size: 16px; cursor: pointer; box-shadow: 0 4px 15px rgba(255,215,0,0.3);">
+            🛡️ Verificar mi cuenta ahora
+        </button>
+    </div>
+
+</div>
+<!-- Input exclusivo y estricto para la cámara frontal de verificación -->
+<input type="file" id="input-file-verificacion" accept="image/*" capture="user" style="display: none;">
+
+<!-- Modal de Pago / Compra VIP ($7.999 ARS) -->
+<div id="modal-pago-vip" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100vh; background: rgba(0,0,0,0.85); z-index: 2000; justify-content: center; align-items: center; padding: 20px; box-sizing: border-box;">
+    <div style="background: #1a0511; border: 2px solid #ffd700; border-radius: 20px; width: 100%; max-width: 350px; padding: 25px; text-align: center; color: white; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+        <h3 style="color: #ffd700; margin-bottom: 15px;">✨ Desbloquear Álbum VIP</h3>
+        <p style="font-size: 14px; color: #ddd; margin-bottom: 15px;">Acceso exclusivo a este álbum por <b>$7.999 ARS</b>.</p>
+        
+        <div style="background: rgba(255,255,255,0.08); padding: 12px; border-radius: 10px; margin-bottom: 15px; text-align: left; font-size: 13px;">
+            <p><b>Comercio:</b> MendoCita</p>
+            <p><b>Producto:</b> Contenido Exclusivo</p>
+            <p><b>Total:</b> $7.999 ARS</p>
+        </div>
+
+        <p style="font-size: 12px; color: #aaa; margin-bottom: 15px;">Paga de forma rápida y segura a través de Mercado Pago:</p>
+
+        <a id="btn-pagar-mp" href="https://link.mercadopago.com.ar/TULINKDEMERCADOPAGO" target="_blank" style="display: block; width: 100%; background: linear-gradient(135deg, #009ee3, #00b1ea); color: #fff; text-decoration: none; padding: 14px; border-radius: 12px; font-weight: bold; font-size: 15px; text-align: center; box-sizing: border-box; cursor: pointer; margin-bottom: 10px; box-shadow: 0 4px 15px rgba(0,158,227,0.4);">
+            💳 Adquirir Álbum ($7.999)
+        </a>
+        
+        <button onclick="cerrarModalPago()" style="width: 100%; background: transparent; color: #aaa; border: 1px solid #444; padding: 10px; border-radius: 12px; font-size: 14px; cursor: pointer;">
+            Cancelar
+        </button>
+    </div>
+</div>
+
 
 </body>
 </html>
