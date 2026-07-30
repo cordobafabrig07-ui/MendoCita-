@@ -178,17 +178,32 @@ body {
     overflow: hidden;
     margin-bottom: 20px;
     box-shadow: 0 4px 6px rgba(0,0,0,0.02);
+    width: 100%; /* Asegura que ocupe todo su contenedor */
+    max-width: 350px; /* O el ancho que tenía antes */
+    margin: 0 auto; /* Lo centra automáticamente */
 }
 
 .profile-photo-placeholder {
-    height: 250px;
+    width: 100%;
+    height: 350px;
     background: #e2d9db;
     display: flex;
     align-items: center;
     justify-content: center;
     color: #888;
     font-size: 1rem;
+    overflow: hidden;
 }
+
+/* La foto ocupa todo el placeholder de forma normal sin absolute */
+#profile-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    cursor: pointer;
+}
+
 
 .profile-info {
     padding: 15px;
@@ -208,39 +223,61 @@ body {
     line-height: 1.4;
 }
 
+
 /* Botones de acción */
+/* Contenedor de los botones centrado debajo de la tarjeta */
 .action-buttons {
     display: flex;
-    justify-content: space-around;
+    justify-content: center;
     align-items: center;
-    margin-top: 15px;
+    gap: 50px;
+    margin-top: -10px;    /* Los sube un cachito para que no choquen con la barra */
+    margin-bottom: 12px;  /* Los separa cómodamente de la navegación */
 }
 
+
+
+/* Estilo base para ambos botones */
 .btn-action {
-    width: 60px;
-    height: 60px;
+    width: 65px;
+    height: 65px;
     border-radius: 50%;
     border: none;
-    font-size: 1.6rem;
+    font-size: 26px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-    transition: transform 0.2s ease;
+    transition: transform 0.15s ease, box-shadow 0.2s ease;
 }
 
+/* Efecto al presionar (rebote estilo app pro) */
 .btn-action:active {
-    transform: scale(0.9);
+    transform: scale(0.90);
 }
 
+/* Botón de Dislike (Cruz) */
 .btn-no {
-    background-color: #ffeef0;
+    background: #ffffff;
+    color: #ff4757;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
 }
 
-.btn-yes {
-    background-color: #e8fced;
+.btn-no:hover {
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
 }
+
+/* Botón de Like (Corazón) combinado con el color de la app */
+.btn-yes {
+    background: #8B264E;
+    color: #ffffff;
+    box-shadow: 0 4px 15px rgba(139, 38, 78, 0.4);
+}
+
+.btn-yes:hover {
+    box-shadow: 0 6px 20px rgba(139, 38, 78, 0.6);
+}
+
 .hidden {
     display: none !important;
 }
@@ -359,54 +396,67 @@ body {
   border-bottom-left-radius: 4px;
 }
 /* --- BARRA DE NAVEGACIÓN INFERIOR --- */
+/* Contenedor principal de la barra inferior */
 .navbar-inferior {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: 65px;
-  background-color: #ffffff;
-  display: none;
-  justify-content: space-around;
-  align-items: center;
-  border-top: 1px solid #e9ecef;
-  box-shadow: 0 -3px 10px rgba(0, 0, 0, 0.05);
-  z-index: 100;
-  padding-bottom: env(safe-area-inset-bottom); /* Espacio para gestos en pantallas modernas */
+    display: none; /* Oculta por defecto en la pantalla de login */
+    justify-content: space-around;
+    align-items: center;
+    background-color: #ffffff;
+    border-top: 1px solid #f0f0f0;
+    padding: 8px 0;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    box-shadow: 0 -4px 15px rgba(0, 0, 0, 0.05);
+    z-index: 1000;
 }
 
+/* Estilo base para cada botón de la barra */
 .nav-item {
-  background: none;
-  border: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  flex: 1;
-  height: 100%;
-  cursor: pointer;
-  color: #adb5bd;
-  transition: color 0.2s ease, transform 0.1s;
+    background: transparent;
+    border: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 6px 12px;
+    transition: transform 0.15s ease, color 0.2s ease;
+    color: #999999; /* Color inactivo */
 }
 
-.nav-item:active {
-  transform: scale(0.95);
-}
-
+/* Icono de la barra */
 .nav-icon {
-  font-size: 1.4rem;
-  margin-bottom: 2px;
+    font-size: 22px;
+    margin-bottom: 2px;
+    transition: transform 0.2s ease;
 }
 
+/* Texto de la barra */
 .nav-text {
-  font-size: 0.75rem;
-  font-weight: 600;
+    font-size: 11px;
+    font-weight: 500;
 }
 
-/* Estado activo (el botón de la pantalla donde estás parado) */
-.nav-item.active {
-  color: #fd3a73; /* El color rosa/rojo característico */
+/* Efecto al presionar cualquier pestaña (rebote suave) */
+.nav-item:active {
+    transform: scale(0.90);
 }
+
+/* Pestaña ACTIVA (la que el usuario tiene seleccionada) */
+.nav-item.active {
+    color: #8B264E; /* Color borravino principal de tu app */
+}
+
+.nav-item.active .nav-icon {
+    transform: scale(1.1); /* Agranda un poquito el icono activo */
+}
+
+.nav-item.active .nav-text {
+    font-weight: 700;
+}
+
 
 
 /* =================================================== */
@@ -588,25 +638,6 @@ body {
   background: rgba(255, 255, 255, 0.35);
 }
 
-/* 2. RECUADRO DE INFORMACIÓN (Fondo Malbec ultra clarito) */
-.profile-info {
-  background-color: #fcf4f7 !important; 
-  border: 1px solid rgba(107, 29, 56, 0.1);
-  border-radius: 16px;
-  padding: 14px;
-  box-shadow: 0 2px 8px rgba(107, 29, 56, 0.04);
-}
-
-#profile-name {
-  color: #4a1024 !important;
-  font-weight: 700;
-  margin-bottom: 4px;
-}
-
-#profile-bio {
-  color: #4f4f4f !important;
-  font-size: 14px;
-}
 
 /* 3. BARRA DE NAVEGACIÓN INFERIOR (La que te gustó) */
 .navbar-inferior {

@@ -53,42 +53,53 @@
 <!-- ========================================== -->
 <!-- PANTALLA PRINCIPAL (Oculta al inicio)      -->
 <!-- ========================================== -->
-<div id="home-container" class="card hidden pantalla"
+<div id="home-container" class="card hidden pantalla">
+    
     <!-- Barra superior de usuario -->
     <div class="home-header">
         <h3>¡Hola, <span id="user-display-name">Usuario</span>! 👋</h3>
         <button id="btn-logout" class="btn-secondary">Cerrar Sesión</button>
     </div>
 
+    <!-- Filtro sutil y chico -->
+    <div class="filtro-descubrir-container" style="display: flex; justify-content: center; gap: 8px; margin: 10px 0;">
+        <button class="btn-filtro-ver" data-ver="todos" style="padding: 6px 14px; font-size: 13px; border-radius: 15px; border: 1px solid #8B264E; background: #8B264E; color: #fff; font-weight: 500; cursor: pointer;">Todos 🌐</button>
+        <button class="btn-filtro-ver" data-ver="mujer" style="padding: 6px 14px; font-size: 13px; border-radius: 15px; border: 1px solid #ddd; background: #fff; color: #777; font-weight: 500; cursor: pointer;">Mujeres 👩</button>
+        <button class="btn-filtro-ver" data-ver="hombre" style="padding: 6px 14px; font-size: 13px; border-radius: 15px; border: 1px solid #ddd; background: #fff; color: #777; font-weight: 500; cursor: pointer;">Hombres 👨</button>
+    </div>
+
     <!-- Sección del perfil sugerido (Tarjeta para interactuar) -->
-<div id="contenedor-tarjeta" class="profile-card" style="margin-bottom: 20px;">
-    
-    <!-- Contenedor de la foto -->
-   <div class="profile-photo-placeholder" style="position: relative; width: 100%; height: 43vh; overflow: hidden; border-radius: 15px 15px 0 0;">
+    <div id="contenedor-tarjeta" class="profile-card" style="margin: 0 5px 10px 5px; position: relative; width: calc(100% - 10px); height: 58vh; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.2);">
+        
+        <!-- Única imagen de perfil interactiva -->
+        <img id="profile-img" src="" alt="Foto de perfil" style="width: 100%; height: 100%; object-fit: cover; display: none; cursor: pointer;">
+
+        <!-- Contador de fotos arriba a la izquierda (Ej: 1/4) -->
+        <div id="photo-counter-badge" style="display: none; position: absolute; top: 15px; left: 15px; background: rgba(0,0,0,0.6); color: #ffffff; padding: 4px 10px; border-radius: 15px; font-weight: bold; font-size: 13px; z-index: 10; letter-spacing: 1px;">
+            1/1
+        </div>
+
         <!-- Insignia VIP -->
         <div id="card-vip-badge" style="display: none; position: absolute; top: 15px; right: 15px; background: rgba(0,0,0,0.7); color: #ffd700; padding: 5px 12px; border-radius: 20px; font-weight: bold; font-size: 14px; z-index: 10;">
             💎 VIP
         </div>
-        <!-- Imagen -->
-        <img id="profile-img" src="" alt="Foto de perfil" style="width: 100%; height: 100%; object-fit: cover; display: none;">
+
+        <!-- Degradado y datos -->
+        <div class="profile-info" style="position: absolute; bottom: 0; left: 0; width: 100%; height: 45%; padding: 0 20px 20px 20px; background: linear-gradient(to top, rgba(0,0,0,0.9) 10%, rgba(0,0,0,0.6) 60%, transparent 100%); color: white; display: flex; flex-direction: column; justify-content: flex-end; z-index: 2; box-sizing: border-box; pointer-events: none;">
+            <h2 id="profile-name" style="font-size: 26px; font-weight: 700; color: #ffffff; margin: 0 0 4px 0; text-shadow: 0 2px 4px rgba(0,0,0,0.6);">Nombre, Edad</h2>
+            <p id="profile-localidad" style="font-weight: 600; color: #ff85a1; margin: 0 0 6px 0; font-size: 15px; text-shadow: 0 1px 3px rgba(0,0,0,0.6);">📍 Mendoza</p>
+            <p id="profile-bio" style="color: #f0f0f0; margin: 0; font-size: 14px; text-shadow: 0 1px 2px rgba(0,0,0,0.6); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">Biografía...</p>
+        </div>
+
     </div>
-
-    <!-- Caja de datos abajo (Nombre, localidad, bio) -->
-    <div class="profile-info" style="padding: 15px; background: white; border-radius: 0 0 15px 15px;">
-        <h2 id="profile-name" style="font-size: 22px; color: #3a0618; margin: 0 0 5px 0;">Nombre, Edad</h2>
-        <p id="profile-localidad" style="font-weight: bold; color: #b22222; margin: 0 0 8px 0;">📍 Mendoza</p>
-        <p id="profile-bio" style="color: #666; margin: 0; font-size: 14px;">Biografía...</p>
-    </div>
-
-</div>
-
 
     <!-- Botones de acción rápida -->
-    <div class="action-buttons">
+    <div class="action-buttons" style="display: flex; justify-content: center; gap: 20px; margin-top: 10px;">
         <button id="btn-dislike" class="btn-action btn-no">❌</button>
         <button id="btn-like" class="btn-action btn-yes">❤️</button>
     </div>
 </div>
+
 <!-- Pantalla de Recomendaciones y Planes - MendoCita 🍷 -->
 <div id="pantalla-planes" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #fdfbf7; z-index: 3000; overflow-y: auto; flex-direction: column;">
     
@@ -313,7 +324,7 @@ background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%); color: white; bor
   </div>
 
   <!-- Barra de Entrada de Texto -->
-<div class="chat-footer" style="display: flex; align-items: center; gap: 8px; padding: 10px; position: absolute; bottom: 0; left: 0; right: 0; background: #ffffff; z-index: 10; box-sizing: border-box;">
+<div class="chat-footer" style="display: flex; align-items: center; gap: 8px; padding: 10px; position: fixed; bottom: 0; left: 0; right: 0; background: #ffffff; z-index: 10; box-sizing: border-box; box-shadow: 0 -2px 10px rgba(0,0,0,0.05);">
     <input type="text" id="input-mensaje" placeholder="Escribe un mensaje..." style="flex: 1; min-width: 0; padding: 12px 15px; border: 1px solid #8B264E; border-radius: 50px; outline: none; font-size: 16px; box-sizing: border-box; background: #fff;">
     
     <button id="btn-enviar-mensaje" class="btn-enviar-mensaje" style="background: linear-gradient(135deg, #8B264E, #5C1431); border: none; width: 45px; height: 45px; min-width: 45px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; color: white; box-shadow: 0 4px 10px rgba(139, 38, 78, 0.3); flex-shrink: 0; -webkit-tap-highlight-color: transparent; outline: none;">
@@ -339,10 +350,14 @@ background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%); color: white; bor
     <span class="nav-text">Zona VIP</span>
   </button>
   
-  <button id="nav-chats" class="nav-item">
+ <button id="nav-chats" class="nav-item" onclick="cambiarPantalla('mensajes')" style="position: relative;">
     <span class="nav-icon">💬</span>
     <span class="nav-text">Mensajes</span>
-  </button>
+    <!-- Círculo rojo de notificación (oculto por defecto) -->
+    <span id="badge-mensajes-no-leidos" style="display: none; position: absolute; top: 5px; right: 20%; background: #ff3b30; color: white; font-size: 10px; font-weight: bold; padding: 2px 6px; border-radius: 10px;">0</span>
+</button>
+
+
   
   <button id="nav-perfil" class="nav-item">
     <span class="nav-icon">👤</span>
@@ -357,7 +372,15 @@ background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%); color: white; bor
     <div class="header-saludo">
         <h2>Mis Conversaciones</h2>
     </div>
-    
+    <!-- Contenedor estilo Tinder Gold (Likes recibidos) -->
+<div id="tinder-gold-container" style="display: flex; gap: 12px; overflow-x: auto; padding: 10px 15px; background: #fff; border-bottom: 1px solid #eee; align-items: center;">
+    <!-- Aquí se inyectarán dinámicamente los círculos de los usuarios que te dieron like -->
+    <div style="text-align: center; font-size: 12px; color: #8B264E; font-weight: 600; min-width: 70px;">
+        <div style="width: 60px; height: 60px; border-radius: 50%; background: #f0f0f0; display: flex; align-items: center; justify-content: center; border: 2px dashed #8B264E; margin: 0 auto 4px auto;">❤️</div>
+        <span>A Tus Pies</span>
+    </div>
+</div>
+
     <div id="lista-conversaciones" class="lista-conversaciones-container">
     </div>
 </div>
@@ -413,16 +436,17 @@ background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%); color: white; bor
 
 
 
-  <!-- Barra inferior para escribir el mensaje -->
-  <div class="chat-input-container">
-    <input type="text" id="input-msj" placeholder="Escribe un mensaje..." autocomplete="off">
-    <button id="btn-enviar-msj">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+<!-- Barra inferior para escribir el mensaje -->
+<div class="chat-input-container" style="display: flex; align-items: center; gap: 8px; padding: 10px; position: fixed; bottom: 0; left: 0; right: 0; background: #ffffff; z-index: 10; box-sizing: border-box; box-shadow: 0 -2px 10px rgba(0,0,0,0.05);">
+    <input type="text" id="input-msj" placeholder="Escribe un mensaje..." autocomplete="off" style="flex: 1; min-width: 0; padding: 12px 15px; border: 1px solid #8B264E; border-radius: 50px; outline: none; font-size: 16px; box-sizing: border-box; background: #fff;">
+    
+    <button id="btn-enviar-msj" style="background: linear-gradient(135deg, #8B264E, #5C1431); border: none; width: 45px; height: 45px; min-width: 45px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; color: white; box-shadow: 0 4px 10px rgba(139, 38, 78, 0.3); flex-shrink: 0; -webkit-tap-highlight-color: transparent; outline: none;">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
         <line x1="22" y1="2" x2="11" y2="13"></line>
         <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
       </svg>
     </button>
-  </div>
+</div>
 
 </div>
 <!-- Pantalla de Perfil -->
@@ -433,26 +457,51 @@ background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%); color: white; bor
 
     <div class="contenido-perfil">
         <!-- Sección de Fotos / Galería del usuario -->
-        <div class="seccion-fotos-perfil">
-            <h3 class="titulo-seccion">Tus Fotos</h3>
-            <div class="grid-fotos">
-                <!-- Foto Principal -->
-<div class="slot-foto principal">
-    <img id="img-perfil-1" src="" alt="">
-    <button type="button" class="btn-subir-foto" onclick="dispararSubidaFoto(1)">+</button>
+<div class="seccion-fotos-perfil" style="margin-bottom: 20px; padding: 0 15px;">
+    <h3 class="titulo-seccion" style="font-size: 16px; font-weight: 700; color: #333; margin-bottom: 10px;">Tus Fotos (Hasta 6)</h3>
+    
+    <!-- Grilla de 3 columnas x 2 filas -->
+    <div class="grid-fotos" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;">
+        
+        <!-- Slot 1 (Principal) -->
+        <div class="slot-foto principal" style="aspect-ratio: 3/4; background: #f9f9f9; border-radius: 12px; overflow: hidden; position: relative; border: 2px dashed #ddd;">
+            <img id="img-perfil-1" src="" alt="Foto 1" style="width: 100%; height: 100%; object-fit: cover; display: none;">
+            <button type="button" class="btn-subir-foto" onclick="dispararSubidaFoto(1)" style="position: absolute; bottom: 6px; right: 6px; border-radius: 50%; width: 28px; height: 28px; border:none; background:#8B264E; color:white; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;">+</button>
+        </div>
+
+        <!-- Slot 2 -->
+        <div class="slot-foto" style="aspect-ratio: 3/4; background: #f9f9f9; border-radius: 12px; overflow: hidden; position: relative; border: 2px dashed #ddd;">
+            <img id="img-perfil-2" src="" alt="Foto 2" style="width: 100%; height: 100%; object-fit: cover; display: none;">
+            <button type="button" class="btn-subir-foto" onclick="dispararSubidaFoto(2)" style="position: absolute; bottom: 6px; right: 6px; border-radius: 50%; width: 28px; height: 28px; border:none; background:#8B264E; color:white; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;">+</button>
+        </div>
+
+        <!-- Slot 3 -->
+        <div class="slot-foto" style="aspect-ratio: 3/4; background: #f9f9f9; border-radius: 12px; overflow: hidden; position: relative; border: 2px dashed #ddd;">
+            <img id="img-perfil-3" src="" alt="Foto 3" style="width: 100%; height: 100%; object-fit: cover; display: none;">
+            <button type="button" class="btn-subir-foto" onclick="dispararSubidaFoto(3)" style="position: absolute; bottom: 6px; right: 6px; border-radius: 50%; width: 28px; height: 28px; border:none; background:#8B264E; color:white; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;">+</button>
+        </div>
+
+        <!-- Slot 4 -->
+        <div class="slot-foto" style="aspect-ratio: 3/4; background: #f9f9f9; border-radius: 12px; overflow: hidden; position: relative; border: 2px dashed #ddd;">
+            <img id="img-perfil-4" src="" alt="Foto 4" style="width: 100%; height: 100%; object-fit: cover; display: none;">
+            <button type="button" class="btn-subir-foto" onclick="dispararSubidaFoto(4)" style="position: absolute; bottom: 6px; right: 6px; border-radius: 50%; width: 28px; height: 28px; border:none; background:#8B264E; color:white; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;">+</button>
+        </div>
+
+        <!-- Slot 5 -->
+        <div class="slot-foto" style="aspect-ratio: 3/4; background: #f9f9f9; border-radius: 12px; overflow: hidden; position: relative; border: 2px dashed #ddd;">
+            <img id="img-perfil-5" src="" alt="Foto 5" style="width: 100%; height: 100%; object-fit: cover; display: none;">
+            <button type="button" class="btn-subir-foto" onclick="dispararSubidaFoto(5)" style="position: absolute; bottom: 6px; right: 6px; border-radius: 50%; width: 28px; height: 28px; border:none; background:#8B264E; color:white; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;">+</button>
+        </div>
+
+        <!-- Slot 6 -->
+        <div class="slot-foto" style="aspect-ratio: 3/4; background: #f9f9f9; border-radius: 12px; overflow: hidden; position: relative; border: 2px dashed #ddd;">
+            <img id="img-perfil-6" src="" alt="Foto 6" style="width: 100%; height: 100%; object-fit: cover; display: none;">
+            <button type="button" class="btn-subir-foto" onclick="dispararSubidaFoto(6)" style="position: absolute; bottom: 6px; right: 6px; border-radius: 50%; width: 28px; height: 28px; border:none; background:#8B264E; color:white; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;">+</button>
+        </div>
+
+    </div>
 </div>
 
-                <!-- Fotos secundarias -->
-                <div class="slot-foto">
-                    <img id="img-perfil-2" src="" alt="Foto 2">
-                    <button class="btn-subir-foto" onclick="dispararSubidaFoto(2)">+</button>
-                </div>
-                <div class="slot-foto">
-                    <img id="img-perfil-3" src="" alt="Foto 3">
-                    <button class="btn-subir-foto" onclick="dispararSubidaFoto(3)">+</button>
-                </div>
-            </div>
-        </div>
 
         <!-- Formulario de Datos -->
         <div class="formulario-perfil">
@@ -465,6 +514,13 @@ background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%); color: white; bor
                 <label>Edad</label>
                 <input type="number" id="perfil-edad" placeholder="Tu edad">
             </div>
+          <div class="form-group" style="margin-bottom: 20px;">
+    <label style="display: block; font-size: 14px; color: #555; margin-bottom: 8px; font-weight: 500;">Género</label>
+    <div class="genero-selector" style="display: flex; gap: 10px;">
+        <button type="button" class="btn-genero" data-genero="mujer" style="flex: 1; padding: 12px; border: 1px solid #8B264E; background: #fff; color: #8B264E; border-radius: 50px; font-weight: bold; cursor: pointer; transition: 0.2s;">Mujer 👩</button>
+        <button type="button" class="btn-genero" data-genero="hombre" style="flex: 1; padding: 12px; border: 1px solid #ddd; background: #fff; color: #777; border-radius: 50px; font-weight: bold; cursor: pointer; transition: 0.2s;">Hombre 👨</button>
+    </div>
+</div>
 <!-- Selector de Localidad / Departamento de Mendoza -->
 <div class="input-grupo">
     <label>Localidad / Departamento</label>

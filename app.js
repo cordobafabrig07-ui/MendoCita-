@@ -176,10 +176,21 @@ btnLogin.addEventListener('click', async () => {
         mostrarBienvenida(`¡Bienvenido de vuelta a MendoCita, <strong>${nombreUsuario}</strong>! 🍷✨`);
 
         console.log("Usuario logueado con éxito:", user.uid);
+        
+        cargarBandejaDeEntrada(); 
+          // 🌟 FORZAMOS A QUE EL HOME SE MUESTRE Y SE LE QUITE LO OCULTO AL ENTRAR 🌟
+    const homeContainer = document.getElementById("home-container");
+    if (homeContainer) {
+        homeContainer.classList.remove("hidden"); // Oculta la clase que lo escondía
+        homeContainer.style.display = "block";    // Asegura que sea visible
+    }
+// Cuando el usuario inicia sesión correctamente, muestras la app y haces aparecer la barra:
+document.querySelector('.navbar-inferior').style.display = 'flex';
 
         // 3. Cambiamos de pantalla con su nombre real
         mostrarPantallaPrincipal(nombreUsuario);
         cargarPerfilesDeFirestore();
+        cargarLikesRecibidos(); // 👈 Agregamos esto aquí para que cargue los likes al entrar
         document.querySelector(".navbar-inferior").style.display = "flex";
     }
     catch (error) {
@@ -230,16 +241,42 @@ function mostrarBienvenida(mensaje) {
   };
 }
 
-// --- LÓGICA PARA CARGAR PERFILES DE MENDOCITA ---
+// --- LÓGICA PARA CARGAR PERFILES DE MENDOCITA Y EL CARRUSEL DE 6 FOTOS ---
 let fotosUsuarioActual = [];
 let indiceFotoActual = 0;
 
-function mostrarSiguienteFoto() {
-    if (fotosUsuarioActual.length === 0) return;
-    indiceFotoActual = (indiceFotoActual + 1) % fotosUsuarioActual.length;
-    const fotoElem = document.getElementById('profile-img');
-    if (fotoElem) fotoElem.src = fotosUsuarioActual[indiceFotoActual];
+function actualizarContadorFotos() {
+    const counterBadge = document.getElementById('photo-counter-badge');
+    if (!counterBadge) return;
+
+    if (fotosUsuarioActual.length > 1) {
+        counterBadge.innerText = `${indiceFotoActual + 1}/${fotosUsuarioActual.length}`;
+        counterBadge.style.display = 'block';
+    } else {
+        counterBadge.style.display = 'none';
+    }
 }
+
+function mostrarSiguienteFoto() {
+    console.log("🔍 Array de fotos actual:", fotosUsuarioActual);
+    console.log("🔢 Índice antes de sumar:", indiceFotoActual);
+
+    if (fotosUsuarioActual.length === 0) return;
+    
+    indiceFotoActual = (indiceFotoActual + 1) % fotosUsuarioActual.length;
+    
+    console.log("🔢 Índice nuevo:", indiceFotoActual);
+    console.log("🖼️ URL de la foto a mostrar:", fotosUsuarioActual[indiceFotoActual]);
+
+    const fotoElem = document.getElementById('profile-img');
+    if (fotoElem) {
+        fotoElem.src = fotosUsuarioActual[indiceFotoActual];
+    }
+    
+    // Actualizamos el número en el contador (ej: 2/6)
+    actualizarContadorFotos();
+}
+
 
 function renderizarPerfil() {
     if (listaPerfiles.length === 0) return;
@@ -248,16 +285,23 @@ function renderizarPerfil() {
 
     const fotoElem = document.getElementById('profile-img');
     const nombreElem = document.getElementById('profile-name');
-    const localidadElem = document.getElementById('profile-localidad'); // Asegúrate de tener este id en el HTML
+    const localidadElem = document.getElementById('profile-localidad'); 
     const bioElem = document.getElementById('profile-bio');
 
-    // 1. Recopilamos todas las fotos disponibles (principal y secundarias)
-    fotosUsuarioActual = [
-        datos.fotoPerfil || datos.foto, // Compatible con ambos nombres
-        datos.foto2,
-        datos.foto3,
-        datos.foto4
-    ].filter(f => f && f.trim() !== "");
+    // 1. Recopilamos las 6 fotos posibles (ya sea del array 'fotos' o de los campos individuales)
+    if (datos.fotos && Array.isArray(datos.fotos)) {
+        fotosUsuarioActual = datos.fotos.filter(f => f && f.trim() !== "");
+    } else {
+        // Compatibilidad por si algún perfil viejo usa campos separados
+        fotosUsuarioActual = [
+            datos.fotoPerfil || datos.foto,
+            datos.foto2,
+            datos.foto3,
+            datos.foto4,
+            datos.foto5,
+            datos.foto6
+        ].filter(f => f && f.trim() !== "");
+    }
 
     if (fotosUsuarioActual.length === 0) fotosUsuarioActual.push('default-avatar.png');
     indiceFotoActual = 0;
@@ -275,30 +319,35 @@ function renderizarPerfil() {
         bioElem.innerText = datos.bio || datos.descripcion || 'Sin biografía';
     }
 
-    if (fotoElem) {
+        if (fotoElem) {
         fotoElem.src = fotosUsuarioActual[0];
         fotoElem.style.display = 'block';
-        fotoElem.onclick = mostrarSiguienteFoto; // Al tocar la foto, cambia a la siguiente
+        
+        fotoElem.onclick = function(e) {
+            e.stopPropagation();
+            console.log("📸 ¡Foto tocada! Cambiando de foto...");
+            mostrarSiguienteFoto();
+        };
     }
 
-        const badgeVipTarjeta = document.getElementById("card-vip-badge");
+
+    // 3. Actualizamos el contador visual arriba a la izquierda
+    actualizarContadorFotos();
+
+    const badgeVipTarjeta = document.getElementById("card-vip-badge");
     if (badgeVipTarjeta) {
-        // Forzamos el true temporalmente para verlo en pantalla
-// Cambia esto:
-// if (true || datos.tieneVip) {
-
-// Por esto (según el nombre que uses en tu base de datos, ej: datos.tieneVip o datos.esVip):
-if (datos.tieneVip) {
-    badgeVipTarjeta.style.display = "block";
-    badgeVipTarjeta.onclick = () => {
-        abrirSeccionVip(datos);
-    };
-} else {
-    badgeVipTarjeta.style.display = "none";
-}
-
+        if (datos.tieneVip) {
+            badgeVipTarjeta.style.display = "block";
+            badgeVipTarjeta.onclick = () => {
+                abrirSeccionVip(datos);
+            };
+        } else {
+            badgeVipTarjeta.style.display = "none";
+        }
     }
 }
+
+
 
 async function cargarPerfilesDeFirestore() {
     try {
@@ -321,18 +370,21 @@ async function cargarPerfilesDeFirestore() {
                 return;
             }
 
+            
             // Si pasa todos los filtros, se agrega a Descubrir
-listaPerfiles.push({
-    id: docSnap.id,
-    nombre: data.nombre,
-    edad: data.edad || "",
-    localidad: data.localidad || "Mendoza",
-    descripcion: data.bio || "",
-    foto: data.fotoPerfil,
-    tieneVip: data.tieneVip || false // 👈 Agregas esto acá para guardarlo en la lista
+        listaPerfiles.push({
+            id: docSnap.id,
+            nombre: data.nombre,
+            edad: data.edad || "",
+            localidad: data.localidad || "Mendoza",
+            descripcion: data.bio || "",
+            foto: data.fotoPerfil,
+            fotos: data.fotos || [data.fotoPerfil], // 👈 ¡Aquí está la clave! Pasamos el array completo o un respaldo con la principal
+            tieneVip: data.tieneVip || false
+        });
+
 });
 
-        });
 
         if (listaPerfiles.length > 0) {
             perfilActualIndex = 0;
@@ -467,14 +519,24 @@ async function mostrarPantallaMatch(perfilMatch) {
             ? `${miUsuarioId}_${perfilMatch.id}` 
             : `${perfilMatch.id}_${miUsuarioId}`;
 
-        // 2. Guardamos o actualizamos el chat en Firestore
-        setDoc(doc(db, "chats", idChatMatch), {
+        // 2. Verificamos si el chat ya existe para no pisar el último mensaje
+        const chatRef = doc(db, "chats", idChatMatch);
+        const chatSnap = await getDoc(chatRef);
+
+        let datosChat = {
             participantes: [miUsuarioId, perfilMatch.id],
             creadoEn: serverTimestamp(),
-            ultimoMensaje: "¡Hicieron match! Comiencen a hablar. 🍷",
             nombreOtroUsuario: perfilMatch.nombre || "Usuario",
             fotoOtroUsuario: perfilMatch.fotoPerfil || ""
-        }, { merge: true });
+        };
+
+        // Si el chat NO existe todavía, le ponemos el mensaje de bienvenida inicial
+        if (!chatSnap.exists()) {
+            datosChat.ultimoMensaje = "¡Hicieron match! Comiencen a hablar. 🍷";
+        }
+
+        // Guardamos o actualizamos sin destruir los mensajes reales previos
+        setDoc(chatRef, datosChat, { merge: true });
     }
 
     // 3. Buscamos TU propia foto de perfil desde la colección "usuarios" en Firestore
@@ -494,7 +556,6 @@ async function mostrarPantallaMatch(perfilMatch) {
     document.getElementById("mi-foto-match").src = miFotoReal;
     document.getElementById("match-perfil-img").src = perfilMatch.fotoPerfil || perfilMatch.foto || "https://via.placeholder.com/150";
 
-
     // 5. Asignamos el mensaje y mostramos la pantalla de Match
     document.getElementById("match-mensaje").innerText = `¡Le gustas a ${perfilMatch.nombre || "Usuario"}!`;
 
@@ -502,7 +563,6 @@ async function mostrarPantallaMatch(perfilMatch) {
     pantalla.style.display = "flex";
     pantalla.classList.add("animacion-match");
 }
-
 
 // ==========================================
 //   SISTEMA DE CHAT EN TIEMPO REAL (FIREBASE)
@@ -668,6 +728,7 @@ document.getElementById("nav-descubrir").onclick = () => {
 document.getElementById("nav-chats").onclick = () => {
   irAPantalla("pantalla-bandeja", "nav-chats");
   cargarBandejaDeEntrada();
+  cargarLikesRecibidos(); // 👈 Y también aquí para actualizar los likes al entrar a mensajes
 };
 
 document.getElementById("nav-vip").onclick = () => {
@@ -724,14 +785,22 @@ function cargarBandejaDeEntrada() {
     
     // 💡 Creamos un DocumentFragment invisible en memoria. 
     // Aquí acumulamos todas las tarjetas sin tocar el DOM real todavía.
-    const fragmentoDOM = document.createDocumentFragment();
+        const fragmentoDOM = document.createDocumentFragment();
+    let totalNoLeidos = 0; // 👈 1. Inicializamos el contador aquí
 
     for (const docSnap of snapshot.docs) {
-      const chatData = docSnap.data();
+        const chatData = docSnap.data();
 
-      if (!chatData.participantes || !Array.isArray(chatData.participantes)) continue;
-      if (!chatData.participantes.includes(miUsuarioId)) continue;
+        if (!chatData.participantes || !Array.isArray(chatData.participantes))
+            continue;
+        if (!chatData.participantes.includes(miUsuarioId)) 
+            continue;
 
+        // 👈 2. Sumamos si el chat tiene mensajes no leídos para ti y no los mandaste tú
+        if (chatData.noLeido && chatData.ultimoRemitente !== miUsuarioId) {
+            totalNoLeidos++;
+        }
+      
       const otroUsuarioId = chatData.participantes.find(id => id !== miUsuarioId);
       if (!otroUsuarioId) continue;
 
@@ -752,18 +821,22 @@ if (datosOtro.fotoPerfil) fotoPerfil = datosOtro.fotoPerfil;
 
         }
 
-        const tarjetaChat = document.createElement("div");
+                const tarjetaChat = document.createElement("div");
         tarjetaChat.classList.add("chat-card");
+
+        // 🌟 Verificamos si hay mensajes nuevos para resaltar en negrita
+        const esNoLeido = chatData.noLeido && chatData.ultimoRemitente !== miUsuarioId;
 
         const previewTexto = chatData.ultimoMensaje || "Toca para hablar...";
 
         tarjetaChat.innerHTML = `
             <img src="${fotoPerfil}" class="chat-item-foto" onerror="this.src='https://cdn-icons-png.flaticon.com/512/3135/3135715.png';">
             <div class="chat-item-info">
-                <span class="chat-item-nombre">${nombrePerfil}</span>
-                <span class="chat-item-preview">${previewTexto}</span>
+                <span class="chat-item-nombre" style="${esNoLeido ? 'font-weight: bold; color: #000;' : ''}">${nombrePerfil}</span>
+                <span class="chat-item-preview" style="${esNoLeido ? 'font-weight: bold; color: #333;' : ''}">${previewTexto}</span>
             </div>
         `;
+
 
         tarjetaChat.onclick = () => {
             abrirChatIndividual(otroUsuarioId, nombrePerfil, fotoPerfil);
@@ -781,6 +854,16 @@ if (datosOtro.fotoPerfil) fotoPerfil = datosOtro.fotoPerfil;
     // Esto evita por completo el parpadeo visual (flickering).
     contenedorLista.innerHTML = "";
     contenedorLista.appendChild(fragmentoDOM);
+     // 🌟 3. ACTUALIZAMOS EL CÍRCULO ROJO DEL MENÚ INFERIOR 🌟
+    const badge = document.getElementById("badge-mensajes-no-leidos");
+    if (badge) {
+        if (totalNoLeidos > 0) {
+            badge.innerText = totalNoLeidos;
+            badge.style.display = "inline-block"; // Muestra el punto rojo con el número
+        } else {
+            badge.style.display = "none"; // Lo oculta si ya no hay nada pendiente
+        }
+    }
   });
 }
 
@@ -842,39 +925,57 @@ if (btnVolver) {
     });
 }
 
-
 let chatBandejaEscuchador = null;
 
 function escucharMensajesBandeja(chatId) {
-    if (chatBandejaEscuchador) chatBandejaEscuchador();
+    // 1. Limpiamos el listener anterior si existe
+    if (typeof chatBandejaEscuchador === "function") {
+        chatBandejaEscuchador();
+        chatBandejaEscuchador = null;
+    }
+
+    // 2. Marcamos como leído apenas entras al chat
+    const miUsuarioId = auth.currentUser ? auth.currentUser.uid : null;
+    if (chatId && miUsuarioId) {
+        const chatRef = doc(db, "chats", chatId);
+        setDoc(chatRef, {
+            noLeido: false,
+            ultimoRemitenteLeido: miUsuarioId
+        }, { merge: true }).catch(err => console.error("Error al marcar como leído:", err));
+    }
 
     const mensajesRef = collection(db, "chats", chatId, "mensajes");
     const q = query(mensajesRef, orderBy("fecha", "asc"));
 
+    // 3. Activamos el listener en tiempo real
     chatBandejaEscuchador = onSnapshot(q, (snapshot) => {
         const contenedor = document.getElementById("chat-mensajes-container");
         if (!contenedor) return;
 
         contenedor.innerHTML = "";
-        const miUsuarioId = auth.currentUser ? auth.currentUser.uid : null;
+        const usuarioActualId = auth.currentUser ? auth.currentUser.uid : null;
+        
+        // Creamos un DocumentFragment para mejorar el rendimiento de renderizado
+        const fragment = document.createDocumentFragment();
 
         snapshot.forEach((docSnap) => {
             const datos = docSnap.data();
-            const esMio = datos.remitenteId === miUsuarioId;
+            const esMio = datos.remitenteId === usuarioActualId;
 
             const globo = document.createElement("div");
-            globo.classList.add("mensaje");
-            globo.classList.add(esMio ? "enviado" : "recibido");
-            globo.innerText = datos.texto;
+            globo.classList.add("mensaje", esMio ? "enviado" : "recibido");
+            globo.innerText = datos.texto || "";
 
-            contenedor.appendChild(globo);
+            fragment.appendChild(globo);
         });
 
+        contenedor.appendChild(fragment);
         contenedor.scrollTop = contenedor.scrollHeight;
     }, (error) => {
         console.error("Error en chat de bandeja: ", error);
     });
 }
+
 
 async function enviarMensajeBandeja() {
     const input = document.getElementById("input-msj");
@@ -888,16 +989,28 @@ async function enviarMensajeBandeja() {
     input.value = ""; 
 
     try {
+        // 1. Guardamos el mensaje en la subcolección
         const mensajesRef = collection(db, "chats", idChatBandejaActivo, "mensajes");
         await addDoc(mensajesRef, {
             remitenteId: miUsuarioId,
             texto: texto,
             fecha: serverTimestamp()
         });
+
+        // 2. 🌟 ACTUALIZAMOS EL CHAT PRINCIPAL CON EL ÚLTIMO MENSAJE REAL 🌟
+        const chatRef = doc(db, "chats", idChatBandejaActivo);
+        await setDoc(chatRef, {
+            ultimoMensaje: texto,
+            ultimoRemitente: miUsuarioId,
+            noLeido: true,
+            actualizadoEn: serverTimestamp()
+        }, { merge: true });
+
     } catch (error) {
         console.error("Error al enviar mensaje en bandeja: ", error);
     }
 }
+
 
 const btnEnviarMsj = document.getElementById("btn-enviar-msj");
 if (btnEnviarMsj) {
@@ -924,26 +1037,29 @@ function dispararSubidaFoto(numeroSlot) {
     document.getElementById("input-file-oculto").click();
 }
 
-document.getElementById("input-file-oculto").addEventListener("change", function(e) {
+document.getElementById("input-file-oculto").addEventListener("change", async function(e) {
     const archivo = e.target.files[0];
     console.log("📁 Archivo:", archivo);
     console.log("🎯 Slot actual:", window.slotActual);
 
     if (archivo && window.slotActual) {
-        const lector = new FileReader();
-        lector.onload = function(evento) {
+        try {
+            console.log("⏳ Comprimiendo imagen...");
+            const base64Comprimido = await window.comprimirImagenParaPerfil(archivo, 0.5, 700);
+
             const imgElement = document.getElementById(`img-perfil-${window.slotActual}`);
             console.log("🔍 Buscando elemento:", `img-perfil-${window.slotActual}`, imgElement);
 
             if (imgElement) {
-                imgElement.src = evento.target.result;
+                imgElement.src = base64Comprimido;
                 imgElement.style.display = "block";
-                console.log("✨ ¡Foto pintada con éxito!");
-            } else {
-                console.error("❌ No se encontró la etiqueta img");
+                console.log("✨ ¡Foto comprimida y pintada con éxito!");
             }
-        };
-        lector.readAsDataURL(archivo);
+
+            e.target.value = "";
+        } catch (error) {
+            console.error("❌ Error al comprimir la imagen:", error);
+        }
     } else {
         console.warn("⚠️ slotActual sigue nulo o no llegó el archivo");
     }
@@ -963,39 +1079,55 @@ window.guardarPerfil = async function() {
     const localidad = document.getElementById("perfil-localidad").value;
     const bio = document.getElementById("perfil-bio").value;
     
-    // Capturamos la foto principal (slot 1) si ya fue cargada
-    const imgPrincipal = document.getElementById("img-perfil-1");
-    let fotoUrl = "";
-    if (imgPrincipal && imgPrincipal.style.display === "block") {
-        fotoUrl = imgPrincipal.src;
+    // Capturamos los 6 slots de fotos del perfil
+    // Capturamos únicamente los slots de fotos que tengan una imagen válida
+    const fotosArray = [];
+    for (let i = 1; i <= 6; i++) {
+        const imgSlot = document.getElementById(`img-perfil-${i}`);
+        // Verificamos que exista, que tenga src y que no sea una cadena vacía o placeholder viejo
+        if (imgSlot && imgSlot.src && imgSlot.src.trim() !== "" && !imgSlot.src.includes("default")) {
+            fotosArray.push(imgSlot.src);
+        }
     }
+
+    // Asegurarnos de que el array tenga al menos la foto principal si existe
+    if (fotosArray.length === 0) {
+        alert("Por favor sube al menos una foto de perfil. 🍷");
+        return;
+    }
+
+    // La foto principal sigue siendo la del primer slot válido
+    const fotoUrl = fotosArray[0];
+
+    // La foto principal sigue siendo la del slot 1 (para compatibilidad rápida)
 
     if (!nombre || !edad || !localidad) {
         alert("Por favor completa al menos tu nombre, edad y localidad. 🍷");
         return;
     }
 
-        try {
-            await setDoc(doc(db, "usuarios", usuarioActual.uid), {
-                nombre: nombre,
-                edad: Number(edad),
-                localidad: localidad,
-                bio: bio,
-                fotoPerfil: fotoUrl,
-                email: usuarioActual.email,
-                actualizadoEn: new Date()
-            }, { merge: true });
+    try {
+        await setDoc(doc(db, "usuarios", usuarioActual.uid), {
+            nombre: nombre,
+            edad: Number(edad),
+            localidad: localidad,
+            bio: bio,
+            fotoPerfil: fotoUrl,     // Foto principal
+            fotos: fotosArray,        // <--- ¡Aquí guardamos el array con las 6 fotos!
+            email: usuarioActual.email,
+            actualizadoEn: new Date()
+        }, { merge: true });
 
-            alert("¡Perfil guardado con éxito y listo para Descubrir! 🔥");
-// Dentro de tu función guardarPerfil(), al final de todo (cuando el guardado es exitoso):
-if (typeof abrirPantallaPerfilEstado === "function") {
-    abrirPantallaPerfilEstado();
-}
-        } catch (error) {
-            console.error("Error al guardar el perfil: ", error);
-            alert("Hubo un error al guardar los cambios. Inténtalo de nuevo.");
+        alert("¡Perfil guardado con éxito y listo para Descubrir! 🔥");
+        
+        if (typeof abrirPantallaPerfilEstado === "function") {
+            abrirPantallaPerfilEstado();
         }
-    }; // <-- Aquí cierras la función y el window con un punto y coma
+    } catch (error) {
+        console.error("Error al guardar el perfil: ", error);
+        alert("Hubo un error al guardar los cambios. Inténtalo de nuevo.");
+    }
+};
 
 
 window.irAVip = function() {
@@ -1676,3 +1808,278 @@ window.abrirAlbumVipAjeno = function(userId) {
     }
 };
 
+// Variable para el género propio
+let generoSeleccionado = "mujer"; 
+
+document.querySelectorAll('.btn-genero').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+        document.querySelectorAll('.btn-genero').forEach(b => {
+            b.style.background = '#fff';
+            b.style.color = '#777';
+            b.style.borderColor = '#ddd';
+        });
+
+        btn.style.background = '#8B264E';
+        btn.style.color = '#fff';
+        btn.style.borderColor = '#8B264E';
+
+        generoSeleccionado = btn.getAttribute('data-genero');
+
+        try {
+            const userId = auth.currentUser.uid;
+            
+            // Usamos las funciones importadas correctamente
+            const usuarioRef = doc(db, "usuarios", userId);
+            await updateDoc(usuarioRef, {
+                genero: generoSeleccionado
+            });
+
+            console.log("Género actualizado en Firestore con éxito");
+        } catch (error) {
+            console.error("Error al actualizar género: ", error);
+        }
+    });
+});
+
+
+let generoQueDeseaVer = "todos"; // Por defecto muestra todos
+
+
+
+// Función para traer los perfiles 
+
+// 1. Escuchar los clics en los botones de filtro
+document.querySelectorAll('.btn-filtro-ver').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+        // Cambiar estilos visuales de los botones
+        document.querySelectorAll('.btn-filtro-ver').forEach(b => {
+            b.style.background = '#fff';
+            b.style.color = '#777';
+            b.style.borderColor = '#ddd';
+        });
+
+        btn.style.background = '#8B264E';
+        btn.style.color = '#fff';
+        btn.style.borderColor = '#8B264E';
+
+        const generoQueDeseaVer = btn.getAttribute('data-ver');
+        console.log("Filtro aplicado:", generoQueDeseaVer);
+
+        // Llamamos directamente a la función limpia de filtrado
+        await filtrarYMostrarPerfiles(generoQueDeseaVer);
+    });
+});
+
+// 2. Función que consulta Firestore y pinta las tarjetas correctamente
+async function filtrarYMostrarPerfiles(filtroGenero) {
+    try {
+        let q = collection(db, "usuarios");
+
+        if (filtroGenero && filtroGenero !== "todos") {
+            q = query(collection(db, "usuarios"), where("genero", "==", filtroGenero));
+        }
+
+        const snapshot = await getDocs(q);
+        console.log("Perfiles encontrados en Firestore:", snapshot.size);
+
+        // Actualizamos la lista global de perfiles
+        listaPerfiles = []; 
+
+        snapshot.forEach(docSnap => {
+            const data = docSnap.data();
+            
+            // No mostrarse a uno mismo
+            const miUidActual = auth.currentUser ? auth.currentUser.uid : null;
+            if (miUidActual && docSnap.id === miUidActual) return;
+
+            // Filtro de perfiles fantasma
+            if (!data.nombre || !data.fotoPerfil) return;
+
+            listaPerfiles.push({
+                id: docSnap.id,
+                ...data
+            });
+        });
+
+        // 🌟 RESETEAMOS EXACTAMENTE TU VARIABLE DE ÍNDICE A CERO
+        perfilActualIndex = 0;
+
+        // Llamamos a tu función original para que pinte el primer perfil de la lista filtrada
+        if (typeof renderizarPerfil === "function") {
+            renderizarPerfil();
+        } else {
+            const contenedorTarjetas = document.getElementById("contenedor-tarjeta");
+            if (contenedorTarjetas && listaPerfiles.length > 0) {
+                const data = listaPerfiles[0];
+                contenedorTarjetas.innerHTML = `
+                    <div class="tarjeta-perfil" data-id="${data.id}">
+                        <img src="${data.fotoPerfil}" alt="Foto de perfil" style="width:100%; height:400px; object-fit:cover; border-radius:16px;">
+                        <h3>${data.nombre}, ${data.edad || ''}</h3>
+                        <p>📍 ${data.localidad || 'Capital'}</p>
+                        <p>${data.bio || data.biografia || ''}</p>
+                    </div>
+                `;
+            } else if (contenedorTarjetas) {
+                contenedorTarjetas.innerHTML = `<p style="text-align:center; padding:20px;">No hay perfiles disponibles con este filtro.</p>`;
+            }
+        }
+
+    } catch (error) {
+        console.error("Error al filtrar en Firestore:", error);
+    }
+}
+
+window.comprimirImagenParaPerfil = function(file, calidad = 0.5, anchoMax = 700) {
+    return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.readAsDataURL(file);
+        reader.onload = (event) => {
+            const img = new Image();
+            img.src = event.target.result;
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                let ancho = img.width;
+                let alto = img.height;
+
+                if (ancho > anchoMax) {
+                    alto = Math.round((alto * anchoMax) / ancho);
+                    ancho = anchoMax;
+                }
+
+                canvas.width = ancho;
+                canvas.height = alto;
+
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, ancho, alto);
+
+                resolve(canvas.toDataURL('image/jpeg', calidad));
+            };
+        };
+    });
+};
+
+function actualizarContadorMensajesNoLeidos(cantidad) {
+    const badge = document.getElementById('badge-mensajes-no-leidos');
+    if (!badge) return;
+
+    if (cantidad > 0) {
+        badge.innerText = cantidad;
+        badge.style.display = 'inline-block';
+    } else {
+        badge.style.display = 'none';
+    }
+}
+async function cargarLikesRecibidos() {
+    const miUid = auth.currentUser ? auth.currentUser.uid : null;
+    if (!miUid) return;
+
+    const goldContainer = document.getElementById('tinder-gold-container') || document.querySelector('.seccion-likes-recibidos');
+    
+    try {
+        const q = query(
+            collection(db, "interacciones"), 
+            where("perfilId", "==", miUid), 
+            where("tipo", "==", "like")
+        );
+        const querySnapshot = await getDocs(q);
+
+        if (goldContainer) {
+            let htmlLikes = ""; 
+            const uidsYaProcesados = new Set();
+            
+            const chatsSnapshot = await getDocs(query(collection(db, "chats"), where("participantes", "array-contains", miUid)));
+            const uidsConChat = new Set();
+            chatsSnapshot.forEach(chatDoc => {
+                const parts = chatDoc.data().participantes || [];
+                parts.forEach(pId => {
+                    if (pId !== miUid) uidsConChat.add(pId);
+                });
+            });
+
+            for (const docSnap of querySnapshot.docs) {
+                const dataLike = docSnap.data();
+                const uidQueDioLike = dataLike.deUsuarioId;
+
+                // 🌟 FILTRO NUEVO: Si el like es tuyo propio, o ya se procesó, o ya hay chat, lo saltamos
+                if (!uidQueDioLike || uidQueDioLike === miUid || uidsYaProcesados.has(uidQueDioLike) || uidsConChat.has(uidQueDioLike)) continue;
+                
+                uidsYaProcesados.add(uidQueDioLike);
+
+                const userDoc = await getDoc(doc(db, "usuarios", uidQueDioLike));
+                if (userDoc.exists()) {
+                    const userData = userDoc.data();
+                    const fotoPerfil = userData.fotoPerfil || "https://via.placeholder.com/150";
+                    const nombreUser = userData.nombre || dataLike.nombre || "Usuario";
+                    
+                    htmlLikes += `
+                        <div class="like-item-card" data-uid="${uidQueDioLike}" data-nombre="${nombreUser}" data-foto="${fotoPerfil}" style="display:inline-block; margin: 5px; text-align:center; cursor:pointer;">
+                            <img src="${fotoPerfil}" style="width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 2px solid #ff3b30;" />
+                        </div>
+                    `;
+                }
+            }
+            
+            if (htmlLikes !== "") {
+                goldContainer.innerHTML = htmlLikes;
+            } else {
+                goldContainer.innerHTML = `<span style="font-size: 12px; color: #888;">No hay likes pendientes</span>`;
+            }
+        }
+    } catch (error) {
+        console.error("Error al cargar likes recibidos:", error);
+    }
+}
+
+
+window.hacerMatchDesdeGold = async function(otroUsuarioId, nombreOtro, fotoOtro) {
+    const miUsuarioId = auth.currentUser ? auth.currentUser.uid : null;
+    if (!miUsuarioId || !otroUsuarioId) return;
+
+    try {
+        await addDoc(collection(db, "interacciones"), {
+            deUsuarioId: miUsuarioId,
+            perfilId: otroUsuarioId,
+            tipo: "like",
+            fecha: new Date()
+        });
+
+        const chatsRef = collection(db, "chats");
+        const q = query(chatsRef, where("participantes", "array-contains", miUsuarioId));
+        const querySnapshot = await getDocs(q);
+
+        let chatExistenteId = null;
+        querySnapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            if (data.participantes && data.participantes.includes(otroUsuarioId)) {
+                chatExistenteId = docSnap.id;
+            }
+        });
+
+        let chatIdFinal = chatExistenteId;
+
+        if (!chatIdFinal) {
+            // Solo si es un chat totalmente nuevo ponemos el mensaje de match
+            const nuevoChatRef = await addDoc(collection(db, "chats"), {
+                participantes: [miUsuarioId, otroUsuarioId],
+                ultimoMensaje: "¡Hicieron match! Comiencen a hablar. 🍷",
+                fechaUltimoMensaje: new Date(),
+                noLeido: true,
+                ultimoRemitente: otroUsuarioId
+            });
+            chatIdFinal = nuevoChatRef.id;
+        } else {
+            // 🌟 Si el chat ya existía, nos aseguramos de que si ya hay mensajes reales, no muestre el texto de match estático
+            // (Opcional: puedes dejarlo o actualizarlo si el último mensaje registrado fue hace poco)
+        }
+
+        if (typeof abrirChatIndividual === 'function') {
+            abrirChatIndividual(otroUsuarioId, nombreOtro, fotoOtro);
+        }
+        
+        cargarBandejaDeEntrada();
+        cargarLikesRecibidos();
+
+    } catch (error) {
+        console.error("Error al hacer match desde Gold:", error);
+    }
+};
