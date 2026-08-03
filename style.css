@@ -826,7 +826,7 @@ body {
 
 /* El cartel vino */
 #pantalla-bandeja .header-saludo {
-background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%);!important;
+background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%)!important;
     width: 100% !important;
     height: 70px !important; /* Bajamos de 100px a 70px */
     display: flex !important;
@@ -1147,7 +1147,7 @@ background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%);!important;
     cursor: pointer;
 }
 
-.vip-btn-crear {
+.btn-crear-o-balance {
     background: #d4af37; /* Dorado VIP */
     color: #1a050f;
     border: none;
@@ -1216,4 +1216,7 @@ background: linear-gradient(135deg, #5c0632 0%, #a82c5c 100%);!important;
     font-size: 11px;
     color: #e0d0d5;
     margin: 0;
+}
+#contenedor-tarjetas-vip {
+    padding-bottom: 120px !important; /* Espacio extra para que la barra no tape el último álbum */
 }

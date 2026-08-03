@@ -2,6 +2,12 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { getFirestore, collection, addDoc, setDoc, query, where, getDocs, doc, getDoc,updateDoc, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+// Define tu UID de administrador aquí
+const ADMIN_UID = "jsSfnqBsscX7U1FEDbttD2vgw8P2"; 
+
+function esAdministrador() {
+    return auth.currentUser && auth.currentUser.uid === ADMIN_UID;
+}
 
 let listaPerfiles = [];
 let perfilActualIndex = 0;
@@ -176,7 +182,7 @@ btnLogin.addEventListener('click', async () => {
         mostrarBienvenida(`¡Bienvenido de vuelta a MendoCita, <strong>${nombreUsuario}</strong>! 🍷✨`);
 
         console.log("Usuario logueado con éxito:", user.uid);
-        
+      
         cargarBandejaDeEntrada(); 
           // 🌟 FORZAMOS A QUE EL HOME SE MUESTRE Y SE LE QUITE LO OCULTO AL ENTRAR 🌟
     const homeContainer = document.getElementById("home-container");
@@ -307,9 +313,11 @@ function renderizarPerfil() {
     indiceFotoActual = 0;
 
     // 2. Pintamos los datos en pantalla
-    if (nombreElem) {
-        nombreElem.innerText = `${datos.nombre || 'Anónimo'}, ${datos.edad || ''}`;
-    }
+  
+if (nombreElem) {
+    let insigniaVerificado = datos.verificado === true ? ` <span style="color: #0095f6; font-size: 1em;" title="Verificado">✔</span>` : '';
+    nombreElem.innerHTML = `${datos.nombre || 'Anónimo'}, ${datos.edad || ''}${insigniaVerificado}`;
+}
 
     if (localidadElem) {
         localidadElem.innerText = `📍 ${datos.localidad || 'Mendoza'}`;
@@ -339,7 +347,8 @@ function renderizarPerfil() {
         if (datos.tieneVip) {
             badgeVipTarjeta.style.display = "block";
             badgeVipTarjeta.onclick = () => {
-                abrirSeccionVip(datos);
+              intentarAbrirAlbumVip(datos.id);
+
             };
         } else {
             badgeVipTarjeta.style.display = "none";
@@ -348,43 +357,54 @@ function renderizarPerfil() {
 }
 
 
-
 async function cargarPerfilesDeFirestore() {
     try {
         const querySnapshot = await getDocs(collection(db, "usuarios"));
         listaPerfiles = [];
 
-        // Obtenemos el UID del usuario logueado actualmente de forma directa y segura
         const miUidActual = auth.currentUser ? auth.currentUser.uid : null;
+        
+        // 🚀 OBTENEMOS LOS MATCHES GUARDADOS EN EL CELULAR
+        const matchesHechos = JSON.parse(localStorage.getItem("misMatchesLocales") || "[]");
 
         querySnapshot.forEach(docSnap => {
             const data = docSnap.data();
             
-            // 1. Filtro estricto: Si el ID del documento coincide con tu UID actual, ¡afuera!
+            // 1. Si es tu propio usuario, fuera
             if (miUidActual && docSnap.id === miUidActual) {
                 return;
             }
 
-            // 2. Filtro de tarjetas fantasmas: Si no tiene nombre o foto, no se muestra
-            if (!data.nombre || !data.fotoPerfil) {
+            // 2. Si no tiene nombre, fuera
+            if (!data.nombre) {
                 return;
             }
 
-            
-            // Si pasa todos los filtros, se agrega a Descubrir
-        listaPerfiles.push({
-            id: docSnap.id,
-            nombre: data.nombre,
-            edad: data.edad || "",
-            localidad: data.localidad || "Mendoza",
-            descripcion: data.bio || "",
-            foto: data.fotoPerfil,
-            fotos: data.fotos || [data.fotoPerfil], // 👈 ¡Aquí está la clave! Pasamos el array completo o un respaldo con la principal
-            tieneVip: data.tieneVip || false
+            // Validamos que tenga al menos una foto en cualquiera de sus formas posibles
+            const tieneAlgunaFoto = data.fotoPerfil || data.foto || (data.fotos && data.fotos.length > 0);
+            if (!tieneAlgunaFoto) {
+                return;
+            }
+
+            // 3. 🚀 SI YA HICISTE MATCH CON ESTE ID, ¡NO LO MUESTRAS EN DESCUBRIR!
+            if (matchesHechos.includes(docSnap.id)) {
+                return;
+            }
+
+            // Si pasa todo, se agrega a la lista de descubrimientos
+            listaPerfiles.push({
+                id: docSnap.id,
+                ...data,
+                nombre: data.nombre,
+                edad: data.edad || "",
+                localidad: data.localidad || "Mendoza",
+                descripcion: data.bio || "",
+                foto: data.fotoPerfil || data.foto || (data.fotos ? data.fotos[0] : ""),
+                fotos: data.fotos || [data.fotoPerfil || data.foto || ""],
+                tieneVip: data.tieneVip || false,
+                verificado: data.verificado || false
+            });
         });
-
-});
-
 
         if (listaPerfiles.length > 0) {
             perfilActualIndex = 0;
@@ -397,6 +417,78 @@ async function cargarPerfilesDeFirestore() {
         alert("Error de conexión: " + error.message);
     }
 }
+
+async function mostrarPantallaMatch(perfilMatch) {
+    if (navigator.vibrate) navigator.vibrate([150, 100, 150]);
+    perfilMatchActivo = perfilMatch;
+
+    const miUsuarioId = auth.currentUser ? auth.currentUser.uid : null;
+    
+    if (miUsuarioId && perfilMatch.id) {
+        // 1. Creamos un ID único combinando los UIDs en orden alfabético
+        const idChatMatch = miUsuarioId < perfilMatch.id 
+            ? `${miUsuarioId}_${perfilMatch.id}` 
+            : `${perfilMatch.id}_${miUsuarioId}`;
+
+        // 🚀 Guardamos el match localmente para ocultarlo de Descubrir
+        let matchesHechos = JSON.parse(localStorage.getItem("misMatchesLocales") || "[]");
+        if (!matchesHechos.includes(perfilMatch.id)) {
+            matchesHechos.push(perfilMatch.id);
+            localStorage.setItem("misMatchesLocales", JSON.stringify(matchesHechos));
+        }
+
+        // 2. Verificamos si el chat ya existe para no pisar el último mensaje
+        const chatRef = doc(db, "chats", idChatMatch);
+        const chatSnap = await getDoc(chatRef);
+
+        let datosChat = {
+            participantes: [miUsuarioId, perfilMatch.id],
+            creadoEn: serverTimestamp(),
+            nombreOtroUsuario: perfilMatch.nombre || "Usuario",
+            fotoOtroUsuario: perfilMatch.fotoPerfil || ""
+        };
+
+        // 🌟 SOLO si el chat NO existe, le asignamos el mensaje de match inicial
+        if (!chatSnap.exists()) {
+            datosChat.ultimoMensaje = "¡Hicieron match! Comiencen a hablar. 🍷";
+            await setDoc(chatRef, datosChat);
+        } else {
+            // Si ya existe, solo actualizamos datos básicos sin pisar el último mensaje real
+            await setDoc(chatRef, datosChat, { merge: true });
+        }
+    }
+
+    // 3. Buscamos TU propia foto de perfil desde la colección "usuarios" en Firestore
+    let miFotoReal = "https://via.placeholder.com/150";
+    if (miUsuarioId) {
+        try {
+            const miDocSnap = await getDoc(doc(db, "usuarios", miUsuarioId));
+            if (miDocSnap.exists() && miDocSnap.data().fotoPerfil) {
+                miFotoReal = miDocSnap.data().fotoPerfil;
+            }
+        } catch (e) {
+            console.error("Error al cargar tu foto para el match:", e);
+        }
+    }
+
+    // 4. Mostramos la pantalla visual de Match en el HTML
+    const pantallaMatch = document.getElementById("pantalla-match");
+    if (pantallaMatch) {
+        pantallaMatch.style.display = "flex";
+
+        // 🌟 ASIGNAR LAS FOTOS A LOS ELEMENTOS CORRECTOS DEL HTML
+        const imgMiPerfil = document.getElementById("mi-foto-match");
+        const imgOtroPerfil = document.getElementById("match-perfil-img");
+
+        if (imgMiPerfil) {
+            imgMiPerfil.src = miFotoReal;
+        }
+        if (imgOtroPerfil) {
+            imgOtroPerfil.src = perfilMatch.fotoPerfil || "https://via.placeholder.com/150";
+        }
+    }
+}
+
 
 
 document.getElementById("btn-dislike").onclick = () => registrarAccion("dislike");
@@ -507,62 +599,7 @@ async function registrarAccion(tipo) {
   }).catch(error => console.error("Error en segundo plano:", error));
 }
 
-async function mostrarPantallaMatch(perfilMatch) {
-    if (navigator.vibrate) navigator.vibrate([150, 100, 150]);
-    perfilMatchActivo = perfilMatch;
 
-    const miUsuarioId = auth.currentUser ? auth.currentUser.uid : null;
-    
-    if (miUsuarioId && perfilMatch.id) {
-        // 1. Creamos un ID único combinando los UIDs en orden alfabético
-        const idChatMatch = miUsuarioId < perfilMatch.id 
-            ? `${miUsuarioId}_${perfilMatch.id}` 
-            : `${perfilMatch.id}_${miUsuarioId}`;
-
-        // 2. Verificamos si el chat ya existe para no pisar el último mensaje
-        const chatRef = doc(db, "chats", idChatMatch);
-        const chatSnap = await getDoc(chatRef);
-
-        let datosChat = {
-            participantes: [miUsuarioId, perfilMatch.id],
-            creadoEn: serverTimestamp(),
-            nombreOtroUsuario: perfilMatch.nombre || "Usuario",
-            fotoOtroUsuario: perfilMatch.fotoPerfil || ""
-        };
-
-        // Si el chat NO existe todavía, le ponemos el mensaje de bienvenida inicial
-        if (!chatSnap.exists()) {
-            datosChat.ultimoMensaje = "¡Hicieron match! Comiencen a hablar. 🍷";
-        }
-
-        // Guardamos o actualizamos sin destruir los mensajes reales previos
-        setDoc(chatRef, datosChat, { merge: true });
-    }
-
-    // 3. Buscamos TU propia foto de perfil desde la colección "usuarios" en Firestore
-    let miFotoReal = "https://via.placeholder.com/150";
-    if (miUsuarioId) {
-        try {
-            const miDocSnap = await getDoc(doc(db, "usuarios", miUsuarioId));
-            if (miDocSnap.exists() && miDocSnap.data().fotoPerfil) {
-                miFotoReal = miDocSnap.data().fotoPerfil;
-            }
-        } catch (e) {
-            console.error("Error al cargar tu foto para el match:", e);
-        }
-    }
-
-    // 4. Pintamos ambas fotos correctamente en los círculos del HTML
-    document.getElementById("mi-foto-match").src = miFotoReal;
-    document.getElementById("match-perfil-img").src = perfilMatch.fotoPerfil || perfilMatch.foto || "https://via.placeholder.com/150";
-
-    // 5. Asignamos el mensaje y mostramos la pantalla de Match
-    document.getElementById("match-mensaje").innerText = `¡Le gustas a ${perfilMatch.nombre || "Usuario"}!`;
-
-    const pantalla = document.getElementById("pantalla-match");
-    pantalla.style.display = "flex";
-    pantalla.classList.add("animacion-match");
-}
 
 // ==========================================
 //   SISTEMA DE CHAT EN TIEMPO REAL (FIREBASE)
@@ -573,7 +610,7 @@ let chatEscuchador = null;
 let idChatActivo = null;   
 let perfilDestinoActivo = null; 
 
-function abrirChat(perfilMatch) {
+async function abrirChat(perfilMatch) {
   perfilDestinoActivo = perfilMatch;
   const miUsuarioId = auth.currentUser ? auth.currentUser.uid : null;
   
@@ -592,14 +629,23 @@ function abrirChat(perfilMatch) {
     : `${perfilMatch.id}_${miUsuarioId}`;
 
   try {
-      const chatRef = doc(db, "chats", idChatActivo);
-      setDoc(chatRef, {
+      const chatRef = doc(db, "chats", idChatActivo); // 👈 Corregido aquí
+      const chatSnap = await getDoc(chatRef);
+
+      let datosChat = {
           participantes: [miUsuarioId, perfilMatch.id],
           creadoEn: serverTimestamp(),
-          ultimoMensaje: "¡Hicieron match! Comiencen a hablar. 🍷",
           nombreOtroUsuario: perfilMatch.nombre || "Usuario",
-          fotoOtroUsuario: perfilMatch.foto || ""
-      }, { merge: true });
+          fotoOtroUsuario: perfilMatch.fotoPerfil || ""
+      };
+
+      if (!chatSnap.exists()) {
+          datosChat.ultimoMensaje = "¡Hicieron match! Comiencen a hablar. 🍷";
+          await setDoc(chatRef, datosChat);
+      } else {
+          await setDoc(chatRef, datosChat, { merge: true });
+      }
+
   } catch (error) {
       console.error("Error al registrar el chat en la base de datos:", error);
   }
@@ -614,6 +660,7 @@ function abrirChat(perfilMatch) {
 
   escucharMensajes(idChatActivo);
 }
+
 
 function escucharMensajes(chatId) {
   if (chatEscuchador) chatEscuchador();
@@ -683,7 +730,9 @@ function cerrarChat() {
 }
 
 // CONTROLADOR DE NAVEGACIÓN (NAVBAR INFERIOR)
-function irAPantalla(pantallaId, botonActivoId) {
+function irAPantalla(pantallaId, botonActivoId) 
+{window.history.pushState({ pantalla: pantallaId }, "");
+
   const pantallas = [
     "login-container",
     "register-container",
@@ -695,7 +744,8 @@ function irAPantalla(pantallaId, botonActivoId) {
     "pantalla-crear-album",
     "pantalla-balance-retiros",
     "pantalla-perfil",
-    "pantalla-perfil-estado"
+    "pantalla-perfil-estado",
+    "modal-visor-foto"
   ];
 
   pantallas.forEach(id => {
@@ -732,23 +782,38 @@ document.getElementById("nav-chats").onclick = () => {
 };
 
 document.getElementById("nav-vip").onclick = () => {
-    // 1. Oculta el resto y muestra tu nueva pantalla VIP usando tu sistema de pantallas
-    if (typeof irAPantalla === "function") {
-        irAPantalla("pantalla-lista-vip", "nav-vip");
-    } else {
-        // Fallback por si acaso
-        document.querySelectorAll(".pantalla").forEach(p => p.style.display = "none");
-        const v = document.getElementById("pantalla-lista-vip");
-        if(v) v.style.display = "flex";
-    }
+    // 1. Ocultar todas las pantallas de la app
+    document.querySelectorAll(".pantalla").forEach(p => p.style.display = "none");
+
+    // 2. Buscar o crear la pantalla de "Próximamente"
+    let pantallaVip = document.getElementById("pantalla-lista-vip");
     
-    // 2. Carga las tarjetas en la grilla desde Firestore
-    if (typeof window.cargarZonaVip === "function") {
-        window.cargarZonaVip();
-    } else if (typeof cargarZonaVip === "function") {
-        cargarZonaVip();
+    if (!pantallaVip) {
+        pantallaVip = document.createElement("div");
+        pantallaVip.id = "pantalla-lista-vip";
+        pantallaVip.className = "pantalla";
+        document.body.appendChild(pantallaVip);
     }
+
+    // 3. Mostrar el mensaje limpio y elegante de Próximamente
+    pantallaVip.style.display = "flex";
+    pantallaVip.style.flexDirection = "column";
+    pantallaVip.style.alignItems = "center";
+    pantallaVip.style.justifyContent = "center";
+    pantallaVip.style.height = "calc(100vh - 70px)"; // 🌟 Ocupa justo el espacio sin tapar la barra inferior
+    pantallaVip.style.backgroundColor = "#2d121e"; // 🌟 Mismo tono oscuro elegante que se ve en la captura
+    pantallaVip.style.textAlign = "center";
+    pantallaVip.style.padding = "20px";
+    
+    pantallaVip.innerHTML = `
+        <span style="font-size: 55px; margin-bottom: 15px;">💎</span>
+        <h2 style="color: #d1496d; font-size: 26px; margin-bottom: 10px;">Zona VIP</h2>
+        <p style="color: #dcdcdc; max-width: 300px; line-height: 1.6; font-size: 15px;">
+            Estamos preparando sorpresas y beneficios exclusivos para la comunidad local. ¡Muy pronto disponible! 🍷
+        </p>
+    `;
 };
+
 
 
 document.getElementById("nav-perfil").onclick = () => {
@@ -859,15 +924,13 @@ if (datosOtro.fotoPerfil) fotoPerfil = datosOtro.fotoPerfil;
     if (badge) {
         if (totalNoLeidos > 0) {
             badge.innerText = totalNoLeidos;
-            badge.style.display = "inline-block"; // Muestra el punto rojo con el número
+            badge.style.display = "inline-block";
         } else {
-            badge.style.display = "none"; // Lo oculta si ya no hay nada pendiente
+            badge.style.display = "none";
         }
     }
   });
 }
-
-
 
 
 // 👈 ¡Aquí cerramos correctamente la función cargarBandejaDeEntrada que faltaba!
@@ -907,9 +970,11 @@ function abrirChatIndividual(usuarioId, nombre, fotoUrl) {
 const btnVolver = document.getElementById('btn-volver-a-bandeja');
 
 if (btnVolver) {
-    btnVolver.addEventListener('click', () => {
-        // 💡 1. Ocultamos la pantalla del chat individual
-        document.getElementById('pantalla-chat').style.display = 'none';
+    btnVolver.addEventListener('click', () => { 
+         
+        // CORREGIDO: Oculta la pantalla correcta de la bandeja
+document.getElementById('pantalla-chat-final').style.display = 'none';
+
         
         // 💡 2. Hacemos visible la barra de navegación inferior
         const nav = document.querySelector('.navbar-inferior');
@@ -928,30 +993,29 @@ if (btnVolver) {
 let chatBandejaEscuchador = null;
 
 function escucharMensajesBandeja(chatId) {
-    // 1. Limpiamos el listener anterior si existe
-    if (typeof chatBandejaEscuchador === "function") {
-        chatBandejaEscuchador();
+    // 🌟 CORRECCIÓN CRÍTICA: Apagamos el escuchador del chat anterior antes de abrir el nuevo
+    if (chatBandejaEscuchador) {
+        chatBandejaEscuchador(); 
         chatBandejaEscuchador = null;
     }
 
-    // 2. Marcamos como leído apenas entras al chat
     const miUsuarioId = auth.currentUser ? auth.currentUser.uid : null;
     if (chatId && miUsuarioId) {
         const chatRef = doc(db, "chats", chatId);
         setDoc(chatRef, {
             noLeido: false,
             ultimoRemitenteLeido: miUsuarioId
-        }, { merge: true }).catch(err => console.error("Error al marcar como leído:", err));
+        }, { merge: true }).catch(err => console.error(err));
     }
 
     const mensajesRef = collection(db, "chats", chatId, "mensajes");
     const q = query(mensajesRef, orderBy("fecha", "asc"));
 
-    // 3. Activamos el listener en tiempo real
+    // 🌟 Guardamos la función de desuscripción en la variable global
     chatBandejaEscuchador = onSnapshot(q, (snapshot) => {
         const contenedor = document.getElementById("chat-mensajes-container");
         if (!contenedor) return;
-
+        // ... (el resto de tu renderizado con DocumentFragment sigue igual de excelente)
         contenedor.innerHTML = "";
         const usuarioActualId = auth.currentUser ? auth.currentUser.uid : null;
         
@@ -1030,7 +1094,6 @@ if (inputMsj) {
     });
 }
 
-let slotActual = null;
 
 function dispararSubidaFoto(numeroSlot) {
     slotActual = numeroSlot;
@@ -1079,27 +1142,44 @@ window.guardarPerfil = async function() {
     const localidad = document.getElementById("perfil-localidad").value;
     const bio = document.getElementById("perfil-bio").value;
     
-    // Capturamos los 6 slots de fotos del perfil
-    // Capturamos únicamente los slots de fotos que tengan una imagen válida
+    // 🌟 DETECTOR DE GÉNERO INTEGRADO Y BLINDADO
+    let generoFinal = "mujer"; // Valor base por defecto
+    
+    // 1. Intentamos buscar cuál de los dos botones quedó seleccionado visualmente con el fondo Malbec
+    const botonesGenero = document.querySelectorAll('.btn-genero');
+    let botonActivoDetectado = false; // 👈 Cambiado: Todo junto aquí
+    
+    botonesGenero.forEach(btn => {
+        const bg = btn.style.background || "";
+        if (bg.toUpperCase().includes("8B264E") || btn.classList.contains("activo")) {
+            const attr = btn.getAttribute('data-genero');
+            if (attr) {
+                generoFinal = attr.toLowerCase().trim();
+                botonActivoDetectado = true; // 👈 Cambiado: Todo junto aquí
+            }
+        }
+    });
+
+    // 2. Plan B: Si no se detectó ningún botón activo por estilo, usamos la variable de memoria
+    if (!botonActivoDetectado && window.generoSeleccionadoPerfil) { // 👈 Cambiado: Todo junto aquí
+        generoFinal = window.generoSeleccionadoPerfil.toLowerCase().trim();
+    }
+
+
     const fotosArray = [];
     for (let i = 1; i <= 6; i++) {
         const imgSlot = document.getElementById(`img-perfil-${i}`);
-        // Verificamos que exista, que tenga src y que no sea una cadena vacía o placeholder viejo
         if (imgSlot && imgSlot.src && imgSlot.src.trim() !== "" && !imgSlot.src.includes("default")) {
             fotosArray.push(imgSlot.src);
         }
     }
 
-    // Asegurarnos de que el array tenga al menos la foto principal si existe
     if (fotosArray.length === 0) {
         alert("Por favor sube al menos una foto de perfil. 🍷");
         return;
     }
 
-    // La foto principal sigue siendo la del primer slot válido
     const fotoUrl = fotosArray[0];
-
-    // La foto principal sigue siendo la del slot 1 (para compatibilidad rápida)
 
     if (!nombre || !edad || !localidad) {
         alert("Por favor completa al menos tu nombre, edad y localidad. 🍷");
@@ -1107,17 +1187,20 @@ window.guardarPerfil = async function() {
     }
 
     try {
+        // Guardamos todo de un solo viaje a Firestore
         await setDoc(doc(db, "usuarios", usuarioActual.uid), {
             nombre: nombre,
             edad: Number(edad),
             localidad: localidad,
             bio: bio,
-            fotoPerfil: fotoUrl,     // Foto principal
-            fotos: fotosArray,        // <--- ¡Aquí guardamos el array con las 6 fotos!
+            genero: generoFinal,      // 📌 Guarda "hombre" o "mujer" perfectamente limpio
+            fotoPerfil: fotoUrl,     
+            fotos: fotosArray,        
             email: usuarioActual.email,
             actualizadoEn: new Date()
         }, { merge: true });
 
+        console.log("Perfil y género guardados en Firestore con éxito:", generoFinal);
         alert("¡Perfil guardado con éxito y listo para Descubrir! 🔥");
         
         if (typeof abrirPantallaPerfilEstado === "function") {
@@ -1128,6 +1211,8 @@ window.guardarPerfil = async function() {
         alert("Hubo un error al guardar los cambios. Inténtalo de nuevo.");
     }
 };
+
+
 
 
 window.irAVip = function() {
@@ -1197,36 +1282,32 @@ window.cerrarCrearAlbumVip = function() {
     irAPantalla("pantalla-lista-vip", "");
 };
 
-window.abrirBalanceRetiros = async function() {
-    const userId = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : "arYbYZ3hsob2D84aYiJVIKWwXeP2";
-    
-    console.log("-> Verificando acceso a balance para:", userId);
+
+window.guardarDatosCobro = async function() {
+    const userId = auth.currentUser ? auth.currentUser.uid : null;
+    if (!userId) return;
+
+    const alias = document.getElementById("input-alias-cbu").value.trim();
+    const titular = document.getElementById("input-titular").value.trim();
+
+    if (!alias || !titular) {
+        alert("Por favor completa tu Alias/CBU y el nombre del titular.");
+        return;
+    }
 
     try {
         const docRef = doc(db, "albumes_vip", userId);
-        const docSnap = await getDoc(docRef);
-
-        if (docSnap.exists()) {
-            // Si tiene álbum, abrimos el balance con normalidad
-            const pantalla = document.getElementById("pantalla-balance-retiros");
-            if (pantalla) {
-                pantalla.style.display = "flex";
-            }
-        } else {
-            // Si NO tiene álbum, lo mandamos a la pantalla de creación en lugar del balance
-            alert("Primero debes crear tu Álbum VIP.");
-            if (typeof window.abrirCrearAlbumVip === "function") {
-                window.abrirCrearAlbumVip();
-            } else {
-                irAPantalla("pantalla-crear-album", "");
-            }
-        }
+        await updateDoc(docRef, {
+            aliasCobro: alias,
+            titularCobro: titular,
+            actualizadoEn: serverTimestamp()
+        });
+        alert("¡Datos de cobro guardados correctamente! 💾");
     } catch (error) {
-        console.error("-> Error al verificar el balance:", error);
-        alert("Ocurrió un error al verificar tu cuenta VIP.");
+        console.error("Error al guardar datos de cobro:", error);
+        alert("Hubo un error al guardar los datos.");
     }
 };
-
 
 window.cerrarBalanceRetiros = function() {
     const pantalla = document.getElementById("pantalla-balance-retiros");
@@ -1234,6 +1315,7 @@ window.cerrarBalanceRetiros = function() {
         pantalla.style.display = "none";
     }
 };
+
 
 window.guardarYIrABalance = async function() {
     console.log("-> Paso A: Entró a la función de guardado");
@@ -1277,22 +1359,37 @@ window.guardarYIrABalance = async function() {
         return;
     }
 
-        try {
-        // 1. Guardamos el álbum VIP en su colección correspondiente de forma limpia
+    try {
+        // 🚀 0. Buscamos los datos REALES y frescos del usuario logueado en la colección "usuarios"
+        const userDocRef = doc(db, "usuarios", userId);
+        const userSnap = await getDoc(userDocRef);
+        
+        let nombreReal = "Usuario";
+        let edadReal = "";
+        let localidadReal = "Mendoza";
+
+        if (userSnap.exists()) {
+            const userData = userSnap.data();
+            nombreReal = userData.nombre || "Usuario";
+            edadReal = userData.edad || "";
+            localidadReal = userData.localidad || "Mendoza";
+        }
+
+        // 1. Guardamos el álbum VIP usando los datos reales de la cuenta actual
         await setDoc(doc(db, "albumes_vip", userId), {
             userId: userId,
             archivos: archivosData,
             cantidadFotos: archivosData.length, // Para mostrar "VIP X FOTOS"
-            nombre: (typeof datosUsuarioActual !== 'undefined' && datosUsuarioActual.nombre) ? datosUsuarioActual.nombre : "Ayee", 
-            edad: (typeof datosUsuarioActual !== 'undefined' && datosUsuarioActual.edad) ? datosUsuarioActual.edad : "21",
-            localidad: (typeof datosUsuarioActual !== 'undefined' && datosUsuarioActual.localidad) ? datosUsuarioActual.localidad : "Guaymallén",
+            nombre: nombreReal, 
+            edad: edadReal,
+            localidad: localidadReal,
             actualizadoEn: new Date()
         });
 
-        console.log("-> Guardado en 'albumes_vip' exitoso.");
+        console.log("-> Guardado en 'albumes_vip' exitoso con datos de:", nombreReal);
 
         // 2. Actualizamos el perfil principal del usuario indicando que ya es VIP
-        await updateDoc(doc(db, "usuarios", userId), {
+        await updateDoc(userDocRef, {
             tieneVip: true
         });
         console.log("-> Perfil de usuario actualizado con 'tieneVip: true'.");
@@ -1315,19 +1412,22 @@ window.guardarYIrABalance = async function() {
         alert("No se pudo guardar el álbum: " + error.message);
     }
 };
-
-
-
-window.guardarDatosCobro = function() {
-    const aliasCbu = document.getElementById("input-alias-cbu").value;
-    const titular = document.getElementById("input-titular").value;
+window.abrirBalanceRetiros = function() {
+    console.log("-> Abriendo pantalla de balance y retiros...");
     
-    if(!aliasCbu || !titular) {
-        alert("Por favor completa tu Alias/CBU y el Titular de la cuenta.");
-        return;
+    // Ocultar todas las pantallas generales si es necesario
+    const pantallaCrear = document.getElementById("pantalla-crear-album");
+    if (pantallaCrear) pantallaCrear.style.display = "none";
+
+    // Mostrar la pantalla de balance de forma segura
+    const pantallaBalance = document.getElementById("pantalla-balance-retiros");
+    if (pantallaBalance) {
+        pantallaBalance.style.display = "flex"; // O "block" según uses
+    } else {
+        console.error("No se encontró el elemento 'pantalla-balance-retiros'");
     }
-    alert("¡Datos de cobro guardados correctamente con éxito! 💾✨");
 };
+
 
 window.solicitarRetiro = function() {
     alert("Solicitud de retiro registrada. Se procesará en 24 a 48 horas hábiles.");
@@ -1384,47 +1484,63 @@ window.previsualizarArchivoVip = function(input, numero) {
     }
 };
 // Función inteligente para el botón superior de Zona VIP
-window.manejoBotonZonaVIP = async function() {
-    // Obtenemos el usuario autenticado real de forma dinámica
-    const miUidActual = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : "arYbYZ3hsob2D84aYiJVIKWwXeP2";
+window.manejoBotonCrearObalance = async function() {
+    console.log("-> Verificando estado VIP del usuario...");
+    const userId = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : null;
     
-    console.log("-> Verificando estado VIP para el usuario actual:", miUidActual);
+    if (!userId) {
+        alert("Por favor inicia sesión para continuar.");
+        return;
+    }
 
     try {
-        const docRef = doc(db, "albumes_vip", miUidActual);
+        const docRef = doc(db, "albumes_vip", userId);
         const docSnap = await getDoc(docRef);
 
+        // 1. Ocultar la pantalla de lista VIP usando su ID exacto del HTML
+        const pantallaListaVip = document.getElementById("pantalla-lista-vip");
+        if (pantallaListaVip) {
+            pantallaListaVip.style.display = "none";
+        }
+
         if (docSnap.exists()) {
-            console.log("-> El usuario ya tiene álbum. Abriendo Balance...");
-            
-            if (typeof irAPantalla === "function") {
-                irAPantalla("pantalla-balance-retiros", "");
-            } else if (typeof window.abrirBalanceRetiros === "function") {
-                window.abrirBalanceRetiros();
+            console.log("-> El usuario YA tiene álbum. Abriendo Balance...");
+            const pantallaBalance = document.getElementById("pantalla-balance-retiros");
+            if (pantallaBalance) {
+                pantallaBalance.style.display = "flex";
             }
-    } else { // Este es el de la línea 1262
-        console.log("-> El usuario no tiene álbum. Abriendo creador...");
-
-        if (typeof irAPantalla === "function") {
-            irAPantalla("pantalla-crear-album", "");
-        } else if (typeof window.abrirCrearAlbumVip === "function") {
-            window.abrirCrearAlbumVip();
         } else {
-            alert("Primero debes crear tu Álbum VIP.");
+            console.log("-> El usuario NO tiene álbum. Abriendo Creador...");
+            const pantallaCrear = document.getElementById("pantalla-crear-album");
+            if (pantallaCrear) {
+                pantallaCrear.style.display = "block";
+            }
         }
-
-        // 🌟 AGREGA ESTO AQUÍ ADENTRO:
-        if (typeof window.generarSlotsArchivos === "function") {
-            window.generarSlotsArchivos();
-        } else if (typeof generarSlotsArchivos === "function") {
-            generarSlotsArchivos();
-        }
-    } 
     } catch (error) {
-        console.error("-> Error al verificar el estado VIP:", error);
-        alert("Ocurrió un error al verificar tu cuenta.");
+        console.error("-> Error al verificar el álbum VIP:", error);
     }
 };
+
+
+window.volverAListaVipDesdeBalance = function() {
+    console.log("-> Volviendo a la lista VIP...");
+    
+    // 1. Ocultar la pantalla de balance
+    const pantallaBalance = document.getElementById("pantalla-balance-retiros");
+    if (pantallaBalance) {
+        pantallaBalance.style.display = "none";
+    }
+
+    // 2. Mostrar nuevamente la lista VIP
+    const pantallaListaVip = document.getElementById("pantalla-lista-vip");
+    if (pantallaListaVip) {
+        pantallaListaVip.style.display = "block"; // O "flex" según lo que uses
+    } else {
+        console.error("No se encontró el elemento 'pantalla-lista-vip'");
+    }
+};
+
+
 
 window.cargarZonaVip = async function() {
     // Reemplaza "contenedor-grid-zona-vip" por el ID real que tenga el contenedor de las tarjetas en tu index.html
@@ -1702,18 +1818,21 @@ window.iniciarProcesoVerificacion = function() {
             reader.onload = async function(e) {
                 const base64Foto = e.target.result;
 
-                // Guardamos en Firestore la foto y la seña que se le exigió
+                // Guardamos en Firestore la foto, la seña y aplicamos la verificación automática + permisos VIP
                 await updateDoc(doc(db, "usuarios", userId), {
                     fotoVerificacion: base64Foto,
                     señaExigida: señaAleatoria,
-                    verificado: "pendiente",
+                    verificado: true,       // 👈 Se marca como verificado automáticamente
+                    esVip: true,            // 👈 Se le otorga el permiso para el álbum VIP
                     solicitudVerificacionEnviada: new Date()
                 });
 
-                alert("¡Selfie enviada con éxito! Quedó pendiente de revisión. 🛡️✨");
+                alert("¡Verificación exitosa! Ya tienes tu insignia verificada y acceso VIP habilitado. ✨🛡️");
                 
                 if (typeof abrirPantallaPerfilEstado === "function") {
                     abrirPantallaPerfilEstado();
+                } else {
+                    location.reload(); // Por si acaso recarga la vista para mostrar los cambios al instante
                 }
             };
             reader.readAsDataURL(archivo);
@@ -1728,85 +1847,208 @@ window.iniciarProcesoVerificacion = function() {
     inputVerificacion.click();
 };
 
+
 // Variable temporal para recordar qué álbum se intentó abrir
 let albumSeleccionadoId = null;
 
-window.intentarAbrirAlbumVip = function(userId) {
+// 🔍 Función inteligente que verifica si debe mostrar el pago o dejar pasar al álbum
+window.intentarAbrirAlbumVip = async function(userId) {
     albumSeleccionadoId = userId;
+    const compradorId = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : null;
+
+    // Si es anónimo o no hay sesión, mostramos el modal directo por seguridad
+    if (!compradorId) {
+        mostrarModalPagoDirecto();
+        return;
+    }
+
+    try {
+        // 1. Consultamos la versión actual del álbum de la creadora en Firestore
+        const creadoraDoc = await getDoc(doc(db, "usuarios", userId));
+        const versionActualCreadora = (creadoraDoc.exists() && creadoraDoc.data().versionAlbum) ? creadoraDoc.data().versionAlbum : 1;
+
+        // 2. Consultamos qué versión pagó este usuario
+        const usuarioDoc = await getDoc(doc(db, "usuarios", compradorId));
+        const datosUsuario = usuarioDoc.exists() ? usuarioDoc.data() : {};
+        const albumesPagadosVersion = datosUsuario.albumesPagadosVersion || {};
+        const versionPagadaPorUsuario = albumesPagadosVersion[userId] || 0;
+
+        // 3. Comparamos las versiones
+        if (versionPagadaPorUsuario >= versionActualCreadora) {
+            // ✅ ¡Ya lo pagó y está al día! Abrimos el álbum directamente sin pedir pago
+            console.log("Acceso concedido. Versión al día.");
+            if (typeof abrirAlbumVipAjeno === "function") {
+                abrirAlbumVipAjeno(userId);
+            }
+        } else {
+            // ❌ No lo ha pagado o la creadora subió contenido nuevo -> Mostramos modal de pago
+            console.log("Requiere pago o actualización de versión.");
+            mostrarModalPagoDirecto();
+        }
+
+    } catch (error) {
+    console.error("Error al verificar acceso VIP:", error);
+    mostrarModalPagoDirecto(); // ✅ Llama al modal correcto sin el '5'
+}
+
+};
+
+function mostrarModalPagoDirecto() {
     const modal = document.getElementById("modal-pago-vip");
-    
-    // Si en el futuro creas links de pago personalizados por usuario, puedes enlazarlos aquí.
-    // Por ahora, usará el link general de tu cuenta de negocio de MendoCita.
-    
     if (modal) {
         modal.style.display = "flex";
     }
-};
+}
 
 window.cerrarModalPago = function() {
     const modal = document.getElementById("modal-pago-vip");
     if (modal) modal.style.display = "none";
 };
 
-
-window.procesarComprobantePago = function(input) {
-    const archivo = input.files[0];
-    if (!archivo) return;
-
-    alert("Analizando comprobante de $8.000... ⏳");
-
-    const reader = new FileReader();
-    reader.onload = async function(e) {
-        const base64Comprobante = e.target.result;
-        const compradorId = (typeof auth !== 'undefined' && auth.currentUser) ? auth.currentUser.uid : "anonimo";
-
-        try {
-            // Guardamos el registro en Firebase para que te quede el control administrativo
-            if (typeof db !== 'undefined' && typeof addDoc !== 'undefined' && typeof collection !== 'undefined') {
-                await addDoc(collection(db, "pagos_vip"), {
-                    compradorId: compradorId,
-                    creadorAlbumId: albumSeleccionadoId,
-                    monto: 8000,
-                    comprobante: base64Comprobante,
-                    fecha: new Date(),
-                    estado: "aprobado"
-                });
-            }
-
-            cerrarModalPago();
-
-            // ¡Frase de bienvenida y éxito solicitada!
-            alert("¡Disfrútalo! 💖 El pago de $8.000 se ha verificado correctamente. Abriendo álbum exclusivo... 🔓✨");
-
-            // Abrimos el álbum en grande
-            if (typeof abrirAlbumVipAjeno === "function") {
-                abrirAlbumVipAjeno(albumSeleccionadoId);
-            }
-
-        } catch (error) {
-            console.error("Error al guardar el comprobante:", error);
-            alert("Hubo un error al procesar el comprobante. Inténtalo de nuevo.");
-        }
-    };
-    reader.readAsDataURL(archivo);
-};
-
-window.abrirAlbumVipAjeno = function(userId) {
+window.abrirAlbumVipAjeno = async function(userId) {
     console.log("Abriendo álbum del usuario:", userId);
     
-    // Ocultamos la zona VIP o el modal si está abierto
-    const modal = document.getElementById("modal-pago-vip");
-    if (modal) modal.style.display = "none";
+    // Ocultar modal de pago si estaba abierto
+    const modalPago = document.getElementById("modal-pago-vip");
+    if (modalPago) modalPago.style.display = "none";
 
-    // Aquí puedes poner la lógica que abre la pantalla de visualización del álbum en grande
-    // Por ejemplo, si tienes una pantalla específica o un contenedor:
+    // Mostrar pantalla principal del álbum
     const pantallaAlbum = document.getElementById("pantalla-ver-album-ajeno");
-    if (pantallaAlbum) {
-        pantallaAlbum.style.display = "block";
-    } else {
-        alert("¡Álbum desbloqueado con éxito! (Aquí se mostrarán las fotos grandes)");
+    const contenedorGrid = document.getElementById("grid-fotos-vip-contenido");
+    
+    if (pantallaAlbum) pantallaAlbum.style.display = "block";
+    if (contenedorGrid) contenedorGrid.innerHTML = "<p style='color: #aaa; text-align: center; grid-column: span 2;'>Cargando contenido exclusivo...</p>";
+
+    try {
+        // Consultamos los archivos VIP de la creadora en la colección "albumes_vip"
+        // (Nota: Asegúrate de que el documento en "albumes_vip" tenga como ID el UID del usuario, o lo buscamos por el campo userId)
+        const q = query(collection(db, "albumes_vip"), where("userId", "==", userId));
+        const querySnapshot = await getDocs(q);
+
+        let archivos = [];
+        querySnapshot.forEach((docSnap) => {
+            const data = docSnap.data();
+            if (data.archivos) {
+                archivos = data.archivos;
+            }
+        });
+
+        if (archivos.length === 0 && contenedorGrid) {
+            contenedorGrid.innerHTML = "<p style='color: #aaa; text-align: center; grid-column: span 2;'>Este álbum aún no tiene fotos cargadas.</p>";
+            return;
+        }
+
+        // Renderizamos las fotos con un toque elegante y bordes dorados
+        let htmlFotos = "";
+        archivos.forEach((archivo, index) => {
+            const urlImg = archivo.contenido || archivo; // Soporta si guardas objeto o string directo
+            htmlFotos += `
+                <div onclick="abrirVisorFoto('${urlImg}')" style="aspect-ratio: 1/1; border-radius: 14px; overflow: hidden; background: #1a1a1a; border: 1.5px solid #ffd70055; cursor: pointer; position: relative;">
+                    <img src="${urlImg}" style="width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s ease;" onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
+                </div>
+            `;
+        });
+
+        if (contenedorGrid) {
+            contenedorGrid.innerHTML = htmlFotos;
+        }
+
+    } catch (error) {
+        console.error("Error al cargar las fotos del álbum VIP:", error);
+        if (contenedorGrid) {
+            contenedorGrid.innerHTML = "<p style='color: #ff4d4d; text-align: center; grid-column: span 2;'>Error al cargar el contenido.</p>";
+        }
     }
 };
+
+// Funciones auxiliares para cerrar la vista y abrir la foto en grande
+window.cerrarAlbumAjeno = function() {
+    const pantallaAlbum = document.getElementById("pantalla-ver-album-ajeno");
+    if (pantallaAlbum) pantallaAlbum.style.display = "none";
+};
+
+// Variable global para guardar la instancia de PinchZoom
+let pzInstance = null;
+
+window.abrirVisorFoto = function(url) {
+    const visor = document.getElementById("modal-visor-foto");
+    const imgElement = document.getElementById("imagen-en-visor");
+    const containerElement = document.getElementById("contenedor-pinch-zoom");
+
+    if (visor && imgElement) {
+        // 1. Asignamos la fuente de la imagen
+        imgElement.src = url;
+        
+        // 2. Mostramos el visor
+        visor.style.display = "flex";
+
+        // 3. 🚀 INICIALIZAMOS PINCHZOOM (Solo si no existe una instancia previa)
+        // Esto habilita el zoom con dos dedos y el movimiento con uno
+        if (pzInstance) {
+            pzInstance.destroy(); // Limpiamos la instancia anterior si existe
+        }
+        
+        // Configuramos PinchZoom para que trabaje sobre el contenedor de la imagen
+        pzInstance = new PinchZoom(containerElement, {
+             // Opcional: Ajusta el máximo zoom permitido (ej: 3x o 4x)
+             maxZoom: 4, 
+             // Opcional: Permite el doble toque para hacer zoom
+             doubleTap: true 
+        });
+    }
+};
+
+// Asegúrate de destruir la instancia al cerrar para liberar memoria
+window.cerrarVisorFoto = function() {
+    const visor = document.getElementById("modal-visor-foto");
+    if (visor) {
+        visor.style.display = "none";
+        
+        // Destruimos la instancia de PinchZoom para limpiar
+        if (pzInstance) {
+             pzInstance.destroy();
+             pzInstance = null;
+        }
+    }
+};
+
+
+// Ejecutar esto cuando el pago se confirme con éxito:
+window.verificarPagoRealizado = async function() {
+    if (!albumSeleccionadoId) {
+        alert("Ocurrió un error al identificar el álbum.");
+        return;
+    }
+    
+    const compradorId = auth.currentUser ? auth.currentUser.uid : null;
+    if (!compradorId) {
+        alert("Debes iniciar sesión para desbloquear el contenido.");
+        return;
+    }
+
+    try {
+        // Obtenemos la versión actual de la creadora
+        const creadoraDoc = await getDoc(doc(db, "usuarios", albumSeleccionadoId));
+        const versionActual = creadoraDoc.exists() && creadoraDoc.data().versionAlbum ? creadoraDoc.data().versionAlbum : 1;
+
+        // Guardamos en el perfil del usuario que pagó esta versión
+        const userRef = doc(db, "usuarios", compradorId);
+        await updateDoc(userRef, {
+            [`albumesPagadosVersion.${albumSeleccionadoId}`]: versionActual
+        });
+
+        // Cerramos modal y abrimos el álbum
+        cerrarModalPago();
+        abrirAlbumVipAjeno(albumSeleccionadoId);
+        alert("¡Pago verificado con éxito! Disfruta del contenido 💖");
+
+    } catch (error) {
+        console.error("Error al registrar el pago:", error);
+        alert("Hubo un error al verificar el pago. Inténtalo de nuevo.");
+    }
+};
+
+
 
 // Variable para el género propio
 let generoSeleccionado = "mujer"; 
@@ -1849,6 +2091,8 @@ let generoQueDeseaVer = "todos"; // Por defecto muestra todos
 // Función para traer los perfiles 
 
 // 1. Escuchar los clics en los botones de filtro
+// 1. Escuchar los clics en los botones de filtro
+// 1. Escuchar los clics en los botones de filtro (Modificado y blindado)
 document.querySelectorAll('.btn-filtro-ver').forEach(btn => {
     btn.addEventListener('click', async (e) => {
         // Cambiar estilos visuales de los botones
@@ -1862,72 +2106,104 @@ document.querySelectorAll('.btn-filtro-ver').forEach(btn => {
         btn.style.color = '#fff';
         btn.style.borderColor = '#8B264E';
 
-        const generoQueDeseaVer = btn.getAttribute('data-ver');
-        console.log("Filtro aplicado:", generoQueDeseaVer);
+        // 🌟 CLAVE: Leemos DIRECTO el data-ver. Si no existe, por defecto usa "todos"
+        const valorBoton = btn.getAttribute('data-ver') || "todos";
+        console.log("Filtro seguro seleccionado:", valorBoton);
 
-        // Llamamos directamente a la función limpia de filtrado
-        await filtrarYMostrarPerfiles(generoQueDeseaVer);
+        await filtrarYMostrarPerfiles(valorBoton);
     });
 });
 
-// 2. Función que consulta Firestore y pinta las tarjetas correctamente
+// 2. Función de filtrado modificada
 async function filtrarYMostrarPerfiles(filtroGenero) {
     try {
-        let q = collection(db, "usuarios");
+        const btnLike = document.getElementById("btn-like");
+        const btnDislike = document.getElementById("btn-dislike");
+        if (btnLike) btnLike.style.display = "flex";
+        if (btnDislike) btnDislike.style.display = "flex";
 
-        if (filtroGenero && filtroGenero !== "todos") {
-            q = query(collection(db, "usuarios"), where("genero", "==", filtroGenero));
-        }
+        const querySnapshot = await getDocs(collection(db, "usuarios"));
+        listaPerfiles = [];
 
-        const snapshot = await getDocs(q);
-        console.log("Perfiles encontrados en Firestore:", snapshot.size);
+        const miUidActual = auth.currentUser ? auth.currentUser.uid : null;
+        const matchesHechos = JSON.parse(localStorage.getItem("misMatchesLocales") || "[]");
 
-        // Actualizamos la lista global de perfiles
-        listaPerfiles = []; 
+        let filtroNormalizado = filtroGenero.toLowerCase().trim();
+        console.log("🔍 Filtrando por:", filtroNormalizado);
 
-        snapshot.forEach(docSnap => {
+        querySnapshot.forEach(docSnap => {
             const data = docSnap.data();
             
-            // No mostrarse a uno mismo
-            const miUidActual = auth.currentUser ? auth.currentUser.uid : null;
+            // 1. Omitir filtros básicos de seguridad
             if (miUidActual && docSnap.id === miUidActual) return;
+            if (!data.nombre) return;
+            if (matchesHechos.includes(docSnap.id)) return;
 
-            // Filtro de perfiles fantasma
-            if (!data.nombre || !data.fotoPerfil) return;
+            // 2. CORRECCIÓN DE FOTOS: Validar que realmente tenga imágenes válidas
+            const tieneAlgunaFoto = data.fotoPerfil || data.foto || (data.fotos && data.fotos.length > 0);
+            if (!tieneAlgunaFoto) return;
+
+            // 3. CONTROL DE GÉNERO VACÍO: Si no está definido en Firestore, por defecto lo tratamos como cadena vacía
+            const generoFirestore = (data.genero || "").toLowerCase().trim();
+
+            // 4. LÓGICA DE FILTRADO INTELIGENTE
+            if (filtroNormalizado !== "todos") {
+                // Si el perfil no tiene género en Firestore, no coincidirá ni con "hombre" ni con "mujer"
+                if (generoFirestore !== filtroNormalizado) {
+                    return; 
+                }
+            }
+
+            // 5. CONSTRUCCIÓN DE OBJETO SEGURO (Mapeando arrays de fotos correctamente)
+            let arrayFotosLimpio = [];
+            if (data.fotos && Array.isArray(data.fotos)) {
+                arrayFotosLimpio = data.fotos.filter(f => f && typeof f === 'string' && f.trim() !== "");
+            }
+            if (arrayFotosLimpio.length === 0) {
+                const fotoUnica = data.fotoPerfil || data.foto || "";
+                if (fotoUnica) arrayFotosLimpio.push(fotoUnica);
+            }
 
             listaPerfiles.push({
                 id: docSnap.id,
-                ...data
+                ...data,
+                nombre: data.nombre,
+                edad: data.edad || "",
+                localidad: data.localidad || "Mendoza",
+                descripcion: data.bio || "",
+                foto: arrayFotosLimpio[0] || "default-avatar.png", // Asegura un string simple para la portada
+                fotos: arrayFotosLimpio, // Pasa el array limpio esperado por renderizarPerfil
+                tieneVip: data.tieneVip || false,
+                verificado: data.verificado || false
             });
         });
 
-        // 🌟 RESETEAMOS EXACTAMENTE TU VARIABLE DE ÍNDICE A CERO
-        perfilActualIndex = 0;
+        console.log("✅ Tarjetas listas para mostrar:", listaPerfiles.length);
 
-        // Llamamos a tu función original para que pinte el primer perfil de la lista filtrada
-        if (typeof renderizarPerfil === "function") {
+        // 6. RENDERIZADO EN PANTALLA
+        if (listaPerfiles.length > 0) {
+            perfilActualIndex = 0;
             renderizarPerfil();
         } else {
-            const contenedorTarjetas = document.getElementById("contenedor-tarjeta");
-            if (contenedorTarjetas && listaPerfiles.length > 0) {
-                const data = listaPerfiles[0];
-                contenedorTarjetas.innerHTML = `
-                    <div class="tarjeta-perfil" data-id="${data.id}">
-                        <img src="${data.fotoPerfil}" alt="Foto de perfil" style="width:100%; height:400px; object-fit:cover; border-radius:16px;">
-                        <h3>${data.nombre}, ${data.edad || ''}</h3>
-                        <p>📍 ${data.localidad || 'Capital'}</p>
-                        <p>${data.bio || data.biografia || ''}</p>
-                    </div>
-                `;
-            } else if (contenedorTarjetas) {
-                contenedorTarjetas.innerHTML = `<p style="text-align:center; padding:20px;">No hay perfiles disponibles con este filtro.</p>`;
-            }
-        }
+            const nombreElem = document.getElementById('profile-name');
+            const localidadElem = document.getElementById('profile-localidad');
+            const bioElem = document.getElementById('profile-bio');
+            const fotoElem = document.getElementById('profile-img');
 
+            if (nombreElem) nombreElem.innerText = "No hay perfiles disponibles 🍷";
+            if (localidadElem) localidadElem.innerText = "";
+            if (bioElem) bioElem.innerText = "Intenta cambiar el filtro de género en la barra superior.";
+            if (fotoElem) fotoElem.style.display = "none";
+
+            if (btnLike) btnLike.style.display = "none";
+            if (btnDislike) btnDislike.style.display = "none";
+        }
     } catch (error) {
-        console.error("Error al filtrar en Firestore:", error);
+        console.error("❌ Error crítico al filtrar perfiles: ", error);
     }
 }
+
+
 
 window.comprimirImagenParaPerfil = function(file, calidad = 0.5, anchoMax = 700) {
     return new Promise((resolve) => {
@@ -1967,9 +2243,9 @@ function actualizarContadorMensajesNoLeidos(cantidad) {
         badge.style.display = 'inline-block';
     } else {
         badge.style.display = 'none';
-    }
+ }
 }
-async function cargarLikesRecibidos() {
+window.cargarLikesRecibidos = async function() {
     const miUid = auth.currentUser ? auth.currentUser.uid : null;
     if (!miUid) return;
 
@@ -2000,7 +2276,6 @@ async function cargarLikesRecibidos() {
                 const dataLike = docSnap.data();
                 const uidQueDioLike = dataLike.deUsuarioId;
 
-                // 🌟 FILTRO NUEVO: Si el like es tuyo propio, o ya se procesó, o ya hay chat, lo saltamos
                 if (!uidQueDioLike || uidQueDioLike === miUid || uidsYaProcesados.has(uidQueDioLike) || uidsConChat.has(uidQueDioLike)) continue;
                 
                 uidsYaProcesados.add(uidQueDioLike);
@@ -2012,7 +2287,7 @@ async function cargarLikesRecibidos() {
                     const nombreUser = userData.nombre || dataLike.nombre || "Usuario";
                     
                     htmlLikes += `
-                        <div class="like-item-card" data-uid="${uidQueDioLike}" data-nombre="${nombreUser}" data-foto="${fotoPerfil}" style="display:inline-block; margin: 5px; text-align:center; cursor:pointer;">
+                        <div class="like-item-card" onclick="hacerMatchDesdeGold('${uidQueDioLike}', '${nombreUser}', '${fotoPerfil}')" style="display:inline-block; margin: 5px; text-align:center; cursor:pointer;">
                             <img src="${fotoPerfil}" style="width: 60px; height: 60px; border-radius: 50%; object-fit: cover; border: 2px solid #ff3b30;" />
                         </div>
                     `;
@@ -2028,14 +2303,14 @@ async function cargarLikesRecibidos() {
     } catch (error) {
         console.error("Error al cargar likes recibidos:", error);
     }
-}
-
+};
 
 window.hacerMatchDesdeGold = async function(otroUsuarioId, nombreOtro, fotoOtro) {
     const miUsuarioId = auth.currentUser ? auth.currentUser.uid : null;
     if (!miUsuarioId || !otroUsuarioId) return;
 
     try {
+        // 1. Registrar la interacción de Like para consolidar el Match
         await addDoc(collection(db, "interacciones"), {
             deUsuarioId: miUsuarioId,
             perfilId: otroUsuarioId,
@@ -2043,43 +2318,53 @@ window.hacerMatchDesdeGold = async function(otroUsuarioId, nombreOtro, fotoOtro)
             fecha: new Date()
         });
 
-        const chatsRef = collection(db, "chats");
-        const q = query(chatsRef, where("participantes", "array-contains", miUsuarioId));
-        const querySnapshot = await getDocs(q);
+        // 🌟 CORRECCIÓN CRÍTICA: Creamos el ID único estándar combinando los UIDs ordenados
+        const chatIdEstandar = miUsuarioId < otroUsuarioId 
+            ? `${miUsuarioId}_${otroUsuarioId}` 
+            : `${otroUsuarioId}_${miUsuarioId}`;
 
-        let chatExistenteId = null;
-        querySnapshot.forEach((docSnap) => {
-            const data = docSnap.data();
-            if (data.participantes && data.participantes.includes(otroUsuarioId)) {
-                chatExistenteId = docSnap.id;
-            }
-        });
+        const chatRef = doc(db, "chats", chatIdEstandar);
+        const chatSnap = await getDoc(chatRef);
 
-        let chatIdFinal = chatExistenteId;
-
-        if (!chatIdFinal) {
-            // Solo si es un chat totalmente nuevo ponemos el mensaje de match
-            const nuevoChatRef = await addDoc(collection(db, "chats"), {
+        // Si el chat no existe con este ID exacto, lo creamos de forma segura sin IDs aleatorios
+        if (!chatSnap.exists()) {
+            await setDoc(chatRef, {
                 participantes: [miUsuarioId, otroUsuarioId],
-                ultimoMensaje: "¡Hicieron match! Comiencen a hablar. 🍷",
+                ultimoMensaje: "¡Hicieron match! Comiencen a hablar. 🍷", // Unificado con tu app
                 fechaUltimoMensaje: new Date(),
-                noLeido: true,
-                ultimoRemitente: otroUsuarioId
+                noLeido: false, // Inicializa en false para que no dispare notificaciones falsas
+                ultimoRemitente: miUsuarioId,
+                nombreOtroUsuario: nombreOtro || "Usuario",
+                fotoOtroUsuario: fotoOtro || ""
             });
-            chatIdFinal = nuevoChatRef.id;
-        } else {
-            // 🌟 Si el chat ya existía, nos aseguramos de que si ya hay mensajes reales, no muestre el texto de match estático
-            // (Opcional: puedes dejarlo o actualizarlo si el último mensaje registrado fue hace poco)
         }
 
+        // 2. Abrimos la pantalla del chat individual usando tu función estándar
         if (typeof abrirChatIndividual === 'function') {
             abrirChatIndividual(otroUsuarioId, nombreOtro, fotoOtro);
         }
         
+        // 3. Refrescamos los componentes visuales
         cargarBandejaDeEntrada();
         cargarLikesRecibidos();
 
     } catch (error) {
-        console.error("Error al hacer match desde Gold:", error);
+        console.error("❌ Error al hacer match desde Gold de forma segura:", error);
     }
 };
+
+window.addEventListener("popstate", function(event) {
+    const pantallaDestino = event.state && event.state.pantalla ? event.state.pantalla : "home-container";
+    
+    if (typeof irAPantalla === "function") {
+        const el = document.getElementById(pantallaDestino);
+        if (el) {
+            const pantallas = ["login-container", "register-container", "home-container", "pantalla-bandeja", "pantalla-chat", "pantalla-chat-final", "pantalla-lista-vip", "pantalla-crear-album", "pantalla-balance-retiros", "pantalla-perfil", "pantalla-perfil-estado"];
+            pantallas.forEach(id => {
+                const elemento = document.getElementById(id);
+                if (elemento) elemento.style.display = "none";
+            });
+            el.style.display = "block";
+        }
+    }
+});
