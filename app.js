@@ -1102,26 +1102,36 @@ function dispararSubidaFoto(numeroSlot) {
 
 document.getElementById("input-file-oculto").addEventListener("change", async function(e) {
     const archivo = e.target.files[0];
-    console.log("📁 Archivo:", archivo);
-    console.log("🎯 Slot actual:", window.slotActual);
+    console.log("📁 Archivo detectado:", archivo);
+    console.log("🎯 Slot seleccionado actual:", window.slotActual);
 
     if (archivo && window.slotActual) {
         try {
-            console.log("⏳ Comprimiendo imagen...");
+            console.log("⏳ Comprimiendo imagen de perfil...");
             const base64Comprimido = await window.comprimirImagenParaPerfil(archivo, 0.5, 700);
 
             const imgElement = document.getElementById(`img-perfil-${window.slotActual}`);
-            console.log("🔍 Buscando elemento:", `img-perfil-${window.slotActual}`, imgElement);
+            console.log("🔍 Buscando elemento de imagen:", `img-perfil-${window.slotActual}`, imgElement);
 
             if (imgElement) {
+                // 1. Pintamos la foto comprimida
                 imgElement.src = base64Comprimido;
                 imgElement.style.display = "block";
-                console.log("✨ ¡Foto comprimida y pintada con éxito!");
+                
+                // 🌟 CORRECCIÓN CLAVE: Le damos superpoderes a la foto. 
+                // Si la vuelven a tocar, dispara de nuevo la subida para ese mismo número de slot.
+                const slotFijo = window.slotActual; // Guardamos el número en memoria
+                imgElement.onclick = function(event) {
+                    event.stopPropagation(); // Evita interferencias visuales
+                    window.dispararSubidaFoto(slotFijo);
+                };
+
+                console.log(`✨ ¡Foto del slot ${slotFijo} actualizada e interactiva!`);
             }
 
-            e.target.value = "";
+            e.target.value = ""; // Limpiamos el input para que deje subir la misma foto si quiere
         } catch (error) {
-            console.error("❌ Error al comprimir la imagen:", error);
+            console.error("❌ Error al comprimir la imagen de perfil:", error);
         }
     } else {
         console.warn("⚠️ slotActual sigue nulo o no llegó el archivo");
@@ -1764,14 +1774,23 @@ window.irAPantallaPerfil = async function() {
                 listaFotos = [data.fotoPerfil];
             }
 
-            listaFotos.forEach((fotoItem, index) => {
+                        listaFotos.forEach((fotoItem, index) => {
                 const urlFoto = typeof fotoItem === 'string' ? fotoItem : fotoItem.contenido;
-                const imgElement = document.getElementById(`img-perfil-${index + 1}`);
+                const slotNumero = index + 1;
+                const imgElement = document.getElementById(`img-perfil-${slotNumero}`);
+                
                 if (imgElement && urlFoto) {
                     imgElement.src = urlFoto;
                     imgElement.style.display = "block"; // Asegura que se vea
+                    
+                    // 🌟 También blindamos los perfiles cargados desde la base de datos
+                    imgElement.onclick = function(event) {
+                        event.stopPropagation();
+                        window.dispararSubidaFoto(slotNumero);
+                    };
                 }
             });
+
 
             console.log("Datos de perfil cargados exitosamente para edición.");
         }
@@ -2051,35 +2070,28 @@ window.verificarPagoRealizado = async function() {
 
 
 // Variable para el género propio
-let generoSeleccionado = "mujer"; 
+// Variable global para recordar qué botón se tocó visualmente
+window.generoSeleccionadoPerfil = "mujer"; 
 
 document.querySelectorAll('.btn-genero').forEach(btn => {
-    btn.addEventListener('click', async (e) => {
+    btn.addEventListener('click', (e) => {
+        // 1. Limpiamos los estilos de los dos botones
         document.querySelectorAll('.btn-genero').forEach(b => {
             b.style.background = '#fff';
             b.style.color = '#777';
             b.style.borderColor = '#ddd';
         });
 
+        // 2. Pintamos de Malbec el botón que tocó el usuario
         btn.style.background = '#8B264E';
         btn.style.color = '#fff';
         btn.style.borderColor = '#8B264E';
 
-        generoSeleccionado = btn.getAttribute('data-genero');
-
-        try {
-            const userId = auth.currentUser.uid;
-            
-            // Usamos las funciones importadas correctamente
-            const usuarioRef = doc(db, "usuarios", userId);
-            await updateDoc(usuarioRef, {
-                genero: generoSeleccionado
-            });
-
-            console.log("Género actualizado en Firestore con éxito");
-        } catch (error) {
-            console.error("Error al actualizar género: ", error);
-        }
+        // 3. 🌟 CLAVE: Solo guardamos la opción en memoria para que la use la función de arriba
+        window.generoSeleccionadoPerfil = btn.getAttribute('data-genero') || "mujer";
+        console.log("Elección en memoria cambiada a:", window.generoSeleccionadoPerfil);
+        
+        // ❌ ¡AQUÍ YA NO VA EL TRY/CATCH CON EL UPDATE_DOC! Se borró para que no pise nada.
     });
 });
 
@@ -2147,12 +2159,26 @@ async function filtrarYMostrarPerfiles(filtroGenero) {
             const generoFirestore = (data.genero || "").toLowerCase().trim();
 
             // 4. LÓGICA DE FILTRADO INTELIGENTE
+                        // 4. 🌟 LÓGICA DE FILTRADO INTELIGENTE (Flexibilidad total singular/plural)
             if (filtroNormalizado !== "todos") {
-                // Si el perfil no tiene género en Firestore, no coincidirá ni con "hombre" ni con "mujer"
-                if (generoFirestore !== filtroNormalizado) {
+                // Verificamos si ambos términos se refieren a hombre o a mujer
+                const esBusquedaHombre = filtroNormalizado.includes("hombre");
+                const esPerfilHombre = generoFirestore.includes("hombre");
+
+                const esBusquedaMujer = filtroNormalizado.includes("mujer");
+                const esPerfilMujer = generoFirestore.includes("mujer");
+
+                // Si buscamos hombre pero el perfil no es hombre, o si buscamos mujer y no es mujer, lo salteamos
+                if ((esBusquedaHombre && !esPerfilHombre) || (esBusquedaMujer && !esPerfilMujer)) {
                     return; 
                 }
+                
+                // Por seguridad: si viene vacío o no coincide con ninguno, lo descartamos
+                if (!esPerfilHombre && !esPerfilMujer) {
+                    return;
+                }
             }
+
 
             // 5. CONSTRUCCIÓN DE OBJETO SEGURO (Mapeando arrays de fotos correctamente)
             let arrayFotosLimpio = [];
