@@ -151,7 +151,7 @@ btnRegister.addEventListener('click', async () => {
     }
 });
 // ==========================================
-// 6. INICIO DE SESIÓN (LOGIN)
+// 6. INICIO DE SESIÓN (LOGIN) - MODIFICADO
 // ==========================================
 
 const btnLogin = document.getElementById('btn-login'); 
@@ -174,30 +174,60 @@ btnLogin.addEventListener('click', async () => {
         const userDocSnap = await getDoc(userDocRef);
 
         let nombreUsuario = "Usuario"; 
+        let tienePerfilCreado = false;
 
         if (userDocSnap.exists()) {
-            nombreUsuario = userDocSnap.data().nombre;
+            const datosUser = userDocSnap.data();
+            nombreUsuario = datosUser.nombre || "Usuario";
+            
+            // 🌟 VALIDACIÓN CLAVE: Verificamos si ya guardó su nombre y al menos una foto o edad
+            if (datosUser.nombre && (datosUser.fotoPerfil || datosUser.foto)) {
+                tienePerfilCreado = true;
+            }
         }
 
-        mostrarBienvenida(`¡Bienvenido de vuelta a MendoCita, <strong>${nombreUsuario}</strong>! 🍷✨`);
-
         console.log("Usuario logueado con éxito:", user.uid);
-      
-        cargarBandejaDeEntrada(); 
-          // 🌟 FORZAMOS A QUE EL HOME SE MUESTRE Y SE LE QUITE LO OCULTO AL ENTRAR 🌟
-    const homeContainer = document.getElementById("home-container");
-    if (homeContainer) {
-        homeContainer.classList.remove("hidden"); // Oculta la clase que lo escondía
-        homeContainer.style.display = "block";    // Asegura que sea visible
-    }
-// Cuando el usuario inicia sesión correctamente, muestras la app y haces aparecer la barra:
-document.querySelector('.navbar-inferior').style.display = 'flex';
 
-        // 3. Cambiamos de pantalla con su nombre real
-        mostrarPantallaPrincipal(nombreUsuario);
-        cargarPerfilesDeFirestore();
-        cargarLikesRecibidos(); // 👈 Agregamos esto aquí para que cargue los likes al entrar
-        document.querySelector(".navbar-inferior").style.display = "flex";
+        // 2. CONDICIONAL DE REDIRECCIÓN INTELIGENTE
+        if (!tienePerfilCreado) {
+            // 🛑 SI NO TIENE PERFIL: Lo mandamos directo a crear su perfil y ocultamos la app principal
+            alert("¡Bienvenido! Por favor completá tu perfil para comenzar a descubrir personas. 🍷");
+            
+            // Ocultamos el login y el home
+            document.getElementById('login-container').style.display = "none";
+            const homeContainer = document.getElementById("home-container");
+            if (homeContainer) homeContainer.style.display = "none";
+            
+            // Ocultamos la barra de navegación inferior para que no haga trampa
+            const barraNav = document.querySelector('.navbar-inferior');
+            if (barraNav) barraNav.style.display = 'none';
+
+            // Abrimos la pantalla de perfil para que carguen sus datos
+            if (typeof irAPantallaPerfil === "function") {
+                irAPantallaPerfil();
+            } else {
+                irAPantalla("pantalla-perfil", "");
+            }
+
+        } else {
+            // ✅ SI YA TIENE PERFIL: Entra normal al Home / Descubrir
+            mostrarBienvenida(`¡Bienvenido de vuelta a MendoCita, <strong>${nombreUsuario}</strong>! 🍷✨`);
+            
+            cargarBandejaDeEntrada(); 
+            
+            const homeContainer = document.getElementById("home-container");
+            if (homeContainer) {
+                homeContainer.classList.remove("hidden");
+                homeContainer.style.display = "block";    
+            }
+
+            document.querySelector('.navbar-inferior').style.display = 'flex';
+
+            mostrarPantallaPrincipal(nombreUsuario);
+            cargarPerfilesDeFirestore();
+            cargarLikesRecibidos();
+        }
+
     }
     catch (error) {
         console.error("Error al iniciar sesión:", error);
@@ -211,6 +241,7 @@ document.querySelector('.navbar-inferior').style.display = 'flex';
         }
     }
 });
+
 
 // ==========================================
 // FUNCIÓN PARA MOSTRAR LA PANTALLA PRINCIPAL
@@ -1196,14 +1227,14 @@ window.guardarPerfil = async function() {
         return;
     }
 
-    try {
+        try {
         // Guardamos todo de un solo viaje a Firestore
         await setDoc(doc(db, "usuarios", usuarioActual.uid), {
             nombre: nombre,
             edad: Number(edad),
             localidad: localidad,
             bio: bio,
-            genero: generoFinal,      // 📌 Guarda "hombre" o "mujer" perfectamente limpio
+            genero: generoFinal,      
             fotoPerfil: fotoUrl,     
             fotos: fotosArray,        
             email: usuarioActual.email,
@@ -1211,16 +1242,36 @@ window.guardarPerfil = async function() {
         }, { merge: true });
 
         console.log("Perfil y género guardados en Firestore con éxito:", generoFinal);
+        
+        // 🌟 CÓDIGO CORREGIDO PARA MOSTRAR EL HOME CORRECTAMENTE:
         alert("¡Perfil guardado con éxito y listo para Descubrir! 🔥");
         
-        if (typeof abrirPantallaPerfilEstado === "function") {
-            abrirPantallaPerfilEstado();
+        // 1. Buscamos el contenedor principal de Descubrir y le quitamos la clase ocultadora
+        const homeContainer = document.getElementById("home-container");
+        if (homeContainer) {
+            homeContainer.classList.remove("hidden");
+            homeContainer.style.display = "block";    
         }
-    } catch (error) {
+        
+        // 2. Mostramos la barra de navegación inferior
+        const barraNav = document.querySelector('.navbar-inferior');
+        if (barraNav) {
+            barraNav.style.display = 'flex';
+        }
+        
+        // 3. Cargamos los perfiles y activamos el botón de descubrir en el menú
+        cargarPerfilesDeFirestore();
+        
+        if (typeof irAPantalla === "function") {
+            irAPantalla("home-container", "nav-descubrir");
+        }
+
+
+    } catch (error) {  
         console.error("Error al guardar el perfil: ", error);
         alert("Hubo un error al guardar los cambios. Inténtalo de nuevo.");
     }
-};
+} // 👈 ESTA LLAVE ES LA QUE FALTA PARA CERRAR Window.guardarPerfil
 
 
 
