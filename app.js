@@ -99,7 +99,7 @@ goToLogin.addEventListener('click', () => {
     loginContainer.classList.remove('hidden');
 });
 // ==========================================
-// 5. REGISTRO DE NUEVOS USUARIOS
+// 5. REGISTRO DE NUEVOS USUARIOS (CORREGIDO)
 // ==========================================
 
 const btnRegister = document.getElementById('btn-register');
@@ -122,6 +122,11 @@ btnRegister.addEventListener('click', async () => {
         return;
     }
 
+    // 🛑 BLOQUEO INMEDIATO: Evita múltiples clicks y la creación duplicada de usuarios
+    btnRegister.disabled = true;
+    btnRegister.style.opacity = "0.6";
+    btnRegister.innerText = "Registrando...";
+
     try {
         // 1. Creamos el usuario en Firebase Authentication
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
@@ -133,6 +138,7 @@ btnRegister.addEventListener('click', async () => {
             email: email,
             creadoEn: new Date()
         });
+        
         mostrarBienvenida("¡Cuenta creada con éxito!<br>Bienvenido a MendoCita, <strong>" + name + "</strong> 🍷✨");
         
         // Limpiamos los campos del formulario
@@ -144,12 +150,17 @@ btnRegister.addEventListener('click', async () => {
         registerContainer.classList.add('hidden');
         loginContainer.classList.remove('hidden');
 
-
     } catch (error) {
         console.error("Error al registrar:", error);
         alert("Error de Firebase: " + error.code + " -> " + error.message);
+    } finally {
+        // 🔓 RESTAURAR BOTÓN: Habilitar de nuevo el botón pase lo que pase (éxito o error)
+        btnRegister.disabled = false;
+        btnRegister.style.opacity = "1";
+        btnRegister.innerText = "Registrarme";
     }
 });
+
 // ==========================================
 // 6. INICIO DE SESIÓN (LOGIN) - MODIFICADO
 // ==========================================
@@ -259,8 +270,8 @@ function mostrarPantallaPrincipal(nombreUsuario) {
         homeContainer.classList.remove("hidden");
     }
 
-    if (userDisplayName) {
-        userDisplayName.textContent = nombreUsuario;
+        if (userDisplayName) {
+        userDisplayName.textContent = nombreUsuario || "Usuario";
     }
 }
 
